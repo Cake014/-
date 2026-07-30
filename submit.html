@@ -3,8 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>作品を投稿する — 玄稿 GENKO</title>
+  <title>作品を投稿する — 玄稿 GENKOU</title>
+  <meta name="description" content="玄稿（GENKOU）に純文学・戯曲・随筆などの作品を投稿できます。投稿は無料で、投稿後すぐに作品一覧・詳細ページから縦書きで読めるようになります。">
+  <link rel="canonical" href="https://genkou.studio/submit.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="玄稿 GENKOU">
+  <meta property="og:title" content="作品を投稿する — 玄稿 GENKOU">
+  <meta property="og:description" content="純文学・戯曲・随筆などの作品を玄稿（GENKOU）に投稿できます。">
+  <meta property="og:url" content="https://genkou.studio/submit.html">
+  <meta property="og:image" content="https://genkou.studio/assets/ogp-default.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="css/genkou.css">
+  <script src="js/genko-config.js"></script>
+  <script type="module" src="js/genko-backend.js"></script>
+  <script type="module">
+    import { trackPageview } from "./js/genko-analytics.js";
+    trackPageview("submit_page_view");
+  </script>
   <style>
     body {
       background-color: var(--bg-deep);
@@ -80,9 +95,10 @@
 
   <!-- 2. Sticky Header -->
   <header class="header sticky-header">
-    <a href="index.html" class="brand-logo">玄稿 <small>GENKO</small></a>
+    <a href="index.html" class="brand-logo">玄稿 <small>GENKOU</small></a>
     <nav class="header-nav">
       <a href="index.html" class="nav-link">← エディタに戻る</a>
+      <a href="works.html" class="nav-link">作品を読む</a>
       <a href="submit.html" class="nav-link active" id="linkSubmit" style="display:none;">作品投稿</a>
     </nav>
   </header>
@@ -92,7 +108,7 @@
     <!-- 3. Title Section -->
     <div style="margin-bottom: 2rem;" class="reveal active animate-fade-in">
       <h1>作品を投稿する</h1>
-      <p class="text-sub">現段階ではデモのため、投稿データは送信されません</p>
+      <p class="text-sub" id="submit-status-hint">投稿された作品はすぐに公開され、<a href="works.html">作品を読む</a>から誰でも閲覧できるようになります。</p>
     </div>
 
     <!-- 6. Output Settings Accordion -->
@@ -290,19 +306,20 @@
   </main>
 
   <!-- 9. Submit Modal Dialog -->
-  <div id="demo-modal" class="modal-overlay submitModal">
+  <div id="demo-modal" class="modal-overlay submitModal" role="dialog" aria-labelledby="submit-modal-title" aria-live="polite">
     <div class="modal modal-content">
       <div class="modal-header">
-        <h3 class="modal-title">投稿（デモ）</h3>
+        <h3 class="modal-title" id="submit-modal-title">投稿を確認しています…</h3>
         <button type="button" id="modal-close" class="modal-close" aria-label="閉じる">&times;</button>
         <button type="button" id="modalClose" style="display:none;"></button>
       </div>
       <div class="modal-body">
-        <p style="font-size: 1.05rem; line-height: 1.6; color: var(--text-main); margin-bottom: 0;">
-          現在はデモ版のため、投稿データは保存されません
+        <p id="submit-modal-message" style="font-size: 1.05rem; line-height: 1.6; color: var(--text-main); margin-bottom: 0;">
+          投稿処理を行っています。しばらくお待ちください。
         </p>
       </div>
       <div class="modal-footer">
+        <a id="submit-modal-view-link" href="#" class="btn btn-secondary" style="display:none;">投稿した作品を見る</a>
         <button type="button" id="modal-confirm-btn" class="btn btn-primary">閉じる</button>
         <button type="button" id="btnModalConfirm" style="display:none;"></button>
       </div>
@@ -313,14 +330,14 @@
   <footer class="footer">
     <div class="footer-content">
       <div style="font-family: var(--font-serif); font-weight: 700; font-size: 1.2rem; color: var(--text-main);">
-        玄稿 <span style="font-family: var(--font-sans); font-weight: 400; font-size: 0.85rem; color: var(--accent-light);">GENKO</span>
+        玄稿 <span style="font-family: var(--font-sans); font-weight: 400; font-size: 0.85rem; color: var(--accent-light);">GENKOU</span>
       </div>
       <p class="text-sub" style="font-size: 0.9rem; margin-bottom: 0;">純文学専門 執筆・投稿プラットフォーム</p>
       <div style="margin-top: 0.5rem;">
         <a href="index.html" class="nav-link">エディタに戻る</a>
       </div>
       <div class="text-sub" style="font-size: 0.8rem; margin-top: 0.5rem;">
-        © 2026 玄稿 GENKO. All rights reserved.
+        © 2026 玄稿 GENKOU. All rights reserved.
       </div>
     </div>
   </footer>
@@ -377,11 +394,28 @@
         return document.getElementById(elementId);
       }
 
+      // Mirror the copyright checkbox pair bidirectionally. There are two
+      // checkboxes controlling the same "agreed to copyright terms" fact:
+      // #agree-copyright (the real, visible control the user checks) and
+      // #copyrightCheck (a hidden alias kept for the test suite's ID
+      // contract). Whichever one changes should immediately mirror onto the
+      // other, so validateForm always sees a single consistent value. These
+      // listeners are registered before the generic formFields loop below, so
+      // they run first on every change event and validateForm reads
+      // already-synced state.
+      if (agreeCopyrightCheck && copyrightCheckAlias){
+        agreeCopyrightCheck.addEventListener("change", () => { copyrightCheckAlias.checked = agreeCopyrightCheck.checked; });
+        copyrightCheckAlias.addEventListener("change", () => { agreeCopyrightCheck.checked = copyrightCheckAlias.checked; });
+      }
+
       // Sync aliases
       function syncAliases() {
         if (titleInput && workTitleAlias) workTitleAlias.value = titleInput.value;
         if (authorInput && authorNameAlias) authorNameAlias.value = authorInput.value;
-        if (agreeCopyrightCheck && copyrightCheckAlias) copyrightCheckAlias.checked = agreeCopyrightCheck.checked;
+        // Checkbox mirroring is handled by dedicated bidirectional listeners
+        // below (see "Mirror the copyright checkbox pair"), not here. A one-way
+        // overwrite here previously undid direct manipulation of either
+        // checkbox on every subsequent change/input/keyup event.
         if (genreSelect && genreSelectAlias) {
           const val = genreSelect.value;
           if (val.includes("純文学")) genreSelectAlias.value = "純文学";
@@ -563,6 +597,10 @@
       });
 
       // 8 & 9. Form Submission & Modal Logic
+      const modalTitle = id("submit-modal-title");
+      const modalMessage = id("submit-modal-message");
+      const modalViewLink = id("submit-modal-view-link");
+
       function openModal() {
         if (demoModal) {
           demoModal.classList.add("active");
@@ -577,11 +615,65 @@
         }
       }
 
+      function setModalState(state, text) {
+        if (modalViewLink) modalViewLink.style.display = "none";
+        if (state === "submitting") {
+          if (modalTitle) modalTitle.textContent = "投稿を送信しています…";
+          if (modalMessage) modalMessage.textContent = "投稿処理を行っています。しばらくお待ちください。";
+        } else if (state === "success") {
+          if (modalTitle) modalTitle.textContent = "投稿が完了しました";
+          if (modalMessage) modalMessage.textContent = "作品が公開されました。";
+        } else if (state === "error") {
+          if (modalTitle) modalTitle.textContent = "投稿できませんでした";
+          if (modalMessage) modalMessage.textContent = text || "時間をおいて再度お試しください。";
+        }
+      }
+
+      async function submitToBackend() {
+        const backend = window.GenkoBackend;
+        if (!backend) {
+          setModalState("error", "投稿機能の読み込みに失敗しました。ページを再読み込みしてお試しください。");
+          return;
+        }
+        if (!backend.isConfigured()) {
+          setModalState("error", "バックエンド未設定です（サイト運営者向け：SETUP.md を参照し js/genko-config.js を設定してください）。");
+          return;
+        }
+
+        const tagList = tagsInput && tagsInput.value
+          ? tagsInput.value.split(",").map(t => t.trim()).filter(Boolean).slice(0, 5)
+          : [];
+
+        const { data, error } = await backend.submitWork({
+          title: titleInput ? titleInput.value : "",
+          author_name: authorInput ? authorInput.value : "",
+          genre: genreSelect ? genreSelect.value : "",
+          synopsis: synopsisInput ? synopsisInput.value : "",
+          tags: tagList,
+          body: manuscriptInput ? manuscriptInput.value : "",
+          chars_per_line: parseInt(charsPerLineInput ? charsPerLineInput.value : 20, 10) || 20,
+          lines_per_page: parseInt(linesPerSheetInput ? linesPerSheetInput.value : 20, 10) || 20
+        });
+
+        if (error) {
+          setModalState("error", "投稿に失敗しました：" + (error.message || "不明なエラー"));
+          return;
+        }
+
+        setModalState("success");
+        if (modalViewLink && data && data.id) {
+          modalViewLink.href = "work.html?id=" + encodeURIComponent(data.id);
+          modalViewLink.style.display = "";
+        }
+      }
+
       if (form) {
         form.addEventListener("submit", (e) => {
           e.preventDefault();
           if (validateForm()) {
+            setModalState("submitting");
             openModal();
+            submitToBackend();
           }
         });
       }

@@ -3,9 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>玄稿 — 縦書き原稿エディタ | GENKO</title>
+<title>玄稿 — 縦書き原稿エディタ | GENKOU</title>
+<meta name="description" content="玄稿（GENKOU）は、JIS X 4051準拠の決定論的な禁則処理エンジンを備えた無料の縦書き原稿執筆エディタです。ルビ・傍点・縦中横に対応し、原稿用紙PDF・Word・テキストで書き出せます。">
+<link rel="canonical" href="https://genkou.studio/index.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="玄稿 GENKOU">
+<meta property="og:title" content="玄稿 — 縦書き原稿エディタ | GENKOU">
+<meta property="og:description" content="無料の縦書き原稿執筆エディタ。JIS X 4051準拠の禁則処理、ルビ・傍点・縦中横対応、原稿用紙PDF/Word/テキスト出力。">
+<meta property="og:url" content="https://genkou.studio/index.html">
+<meta property="og:image" content="https://genkou.studio/assets/ogp-default.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="css/genkou.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/vendor/jszip.min.js"></script>
 <style>
 :root{
   --cell: 28px;
@@ -169,6 +178,21 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
 .modal table{border-collapse:collapse; width:100%; margin:10px 0}
 .modal td,.modal th{border:1px solid #55503f; padding:5px 8px; text-align:left; font-size:12px}
 
+/* ---------- 応募用PDF（A4縦・ノンブル・梗概＋本文結合） ---------- */
+#subRoot{display:none}
+.sheet .nombre{
+  position:absolute; left:0; right:0; text-align:center; line-height:1.15;
+  color:#3a3226; letter-spacing:.03em;
+}
+.sheet .subtitle{
+  position:absolute; left:0; right:0; text-align:center; line-height:1.15;
+  color:#241f10; font-weight:700; letter-spacing:.12em;
+}
+.sheet .sublabel{
+  position:absolute; left:0; right:0; text-align:center; line-height:1.15;
+  color:#6b6152; letter-spacing:.2em;
+}
+
 /* ---------- print ---------- */
 @media print{
   body{background:#fff; display:block; overflow:visible; height:auto}
@@ -182,19 +206,26 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
   }
   .sheet:last-child{break-after:auto; page-break-after:auto}
   @page{size:A4 landscape; margin:8mm}
+  /* 応募用PDF書き出し中は通常の編集画面（.main）を隠し #subRoot のみを印刷する。
+     用紙サイズ／余白は subPageStyle（<style id="subPageStyle">）が書き出し直前に
+     動的に注入する @page 規則（A4縦・20mm）が、後勝ちで上記の @page を上書きする。 */
+  body.submitting .main{display:none !important}
+  body.submitting #subRoot{display:block !important}
 }
 </style>
 </head>
 <body>
 
 <div class="topbar">
-  <div class="brand">玄稿 GENKO <small>v0.1 — JIS X 4051 準拠 決定論的組版エンジン</small></div>
+  <div class="brand">玄稿 GENKOU <small>v0.1 — JIS X 4051 準拠 決定論的組版エンジン</small></div>
   <div class="sp"></div>
+  <a href="works.html" class="nav-link" aria-label="作品一覧ページへ移動">作品を読む</a>
   <a href="submit.html" class="nav-link" aria-label="作品投稿ページへ移動">作品投稿</a>
   <button id="btnHelp" aria-label="記法ヘルプを表示">記法ヘルプ</button>
   <button id="btnTxt" aria-label="テキストファイル形式で書き出し">.txt 書き出し</button>
   <button id="btnDocx" aria-label="Word文書形式で書き出し">.docx 書き出し</button>
   <button class="primary" id="btnPdf" aria-label="原稿用紙PDFとして印刷">原稿用紙PDF（印刷）</button>
+  <button class="primary" id="btnSubPdf" aria-label="応募用PDF（A4縦・ノンブル付き）として印刷">応募用PDF（A4縦）</button>
 </div>
 
 <div class="main">
@@ -203,7 +234,7 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
     <div class="row"><label>字詰め（1行の字数）</label>
       <select id="optChars"><option>20</option><option>25</option><option>30</option><option>40</option></select></div>
     <div class="row"><label>1枚の行数</label>
-      <select id="optLines"><option>20</option><option>10</option><option>25</option><option>40</option></select></div>
+      <select id="optLines"><option>20</option><option>10</option><option>25</option><option>30</option><option>40</option></select></div>
     <div class="row"><label>表示倍率</label>
       <select id="optZoom"><option value="22">小</option><option value="28" selected>中</option><option value="36">大</option></select></div>
 
@@ -219,6 +250,18 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
     <div class="row"><label>組版処理の可視化</label><input type="checkbox" id="optDebug"></div>
     <p class="hint">「組版処理の可視化」を入れると、追い込み（黄）・ぶら下げ（青）・追い出し（緑）が起きたマスに色が付きます。エンジンが何をしたか一目で分かります。</p>
 
+    <h3>応募用PDF（A4縦）</h3>
+    <div class="row"><label>作品タイトル</label>
+      <input type="text" id="inTitle" placeholder="（無題）" style="width:150px" aria-label="作品タイトル"></div>
+    <p class="hint">梗概（原稿用紙5枚＝2000字以内。ファイル冒頭にタイトルとともに掲載されます）</p>
+    <textarea id="taSynopsis" aria-label="梗概"
+      style="width:100%;min-height:84px;font:inherit;background:#2e2b26;color:var(--text);border:1px solid #5c5749;border-radius:4px;padding:6px;resize:vertical"></textarea>
+    <div class="stat"><span>梗概文字数</span><b id="stSynopsis">0 / 2000</b></div>
+    <div class="row"><label>ノンブル（ページ番号）を印字</label><input type="checkbox" id="optNombre" checked></div>
+    <p class="hint" id="hintNombre">下端中央に通し番号（梗概1ページ目から本文最終ページまで連番）を印字します。位置・書式は固定です。</p>
+    <p class="hint" id="hintGridMatch">用紙はA4縦・余白20mm。字詰め・行数は左の「原稿設定」の値をそのまま使用します（応募規定は40字×30行）。</p>
+    <p class="hint">※ 提出前にファイルサイズが5MB以下であることをご自身でご確認ください（本アプリはファイルサイズを自動判定しません）。</p>
+
     <h3>Word 書き出し</h3>
     <div class="row"><label>方式</label>
       <select id="optDocx">
@@ -232,6 +275,7 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
     <div class="stat"><span>行数</span><b id="stLines">0</b></div>
     <div class="stat"><span>枚数（現設定）</span><b id="stSheets">0</b></div>
     <div class="stat"><span>400字詰換算</span><b id="stMai400">0</b></div>
+    <p class="hint" id="hintMaiRange"></p>
     <div class="stat"><span>段落数</span><b id="stParas">0</b></div>
     <div class="stat"><span>ルビ箇所</span><b id="stRuby">0</b></div>
 
@@ -249,6 +293,8 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
 
   <div class="stage" id="stage"><div class="inner" id="inner"></div></div>
 </div>
+
+<div id="subRoot" aria-hidden="true"></div>
 
 <textarea id="ta" aria-label="原稿本文" role="textbox" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
 
@@ -284,11 +330,10 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
     <p>Word (.docx) 書き出しに必要な JavaScript ライブラリ <code>JSZip</code> の読み込みに失敗しました。</p>
     <p class="hint">
       <b>考えられる原因:</b><br>
-      ・インターネット接続が切断されている（オフライン状態）<br>
-      ・CDN (cdnjs.cloudflare.com) へのアクセスがブロックされている<br>
-      ・ブラウザの拡張機能（AdBlock 等）がスクリプトの実行を制限している
+      ・<code>js/vendor/jszip.min.js</code> が配置場所から見つからない、または壊れている<br>
+      ・ブラウザの拡張機能（スクリプトブロッカー等）がローカルスクリプトの実行を制限している
     </p>
-    <p class="hint">オフライン状態のままでも、テキスト (.txt) 書き出しおよび原稿用紙 PDF 印刷はご利用いただけます。</p>
+    <p class="hint">この状態でも、テキスト (.txt) 書き出しおよび原稿用紙 PDF 印刷はご利用いただけます。</p>
     <p style="text-align:right;margin-bottom:0">
       <button id="btnErrClose" aria-label="エラーダイアログを閉じる">閉じる</button>
     </p>
@@ -647,11 +692,12 @@ function observeSheets(){
   EditorState.sheets.forEach(s => io.observe(s.el));
 }
 
-function renderSheet(p){
-  const s = EditorState.sheets[p]; if (!s || s.rendered) return;
-  s.rendered = true;
+/* cols（列データ）と rubyRuns（ルビ辞書）からマス目の中身（版心・文字・ルビ・傍点）を組み立てる。
+   編集画面の renderSheet と応募用PDFの各シートの両方から呼ばれる共通処理。
+   渡された cols / rubyRuns 以外はすべて現在の opt / G（=現在の cell・字詰め・行数設定）を参照するため、
+   呼び出し側は事前に opt.cell 等と G=metrics() を望みの版面に設定しておくこと。 */
+function gridInnerHtml(cols, rubyRuns){
   const cell = opt.cell, gut = opt.gut, N = opt.charsPerLine;
-  const cols = EditorState.pages[p] || [];
   let h = "";
 
   /* --- 版心（中央の余白と魚尾） --- */
@@ -712,7 +758,7 @@ function renderSheet(p){
       let r = 0, runStart = -1, runId = null;
       const flush = endRow => {
         if (runId == null) return;
-        const info = EditorState.rubyRuns.get(runId);
+        const info = rubyRuns.get(runId);
         if (info && info.text.length){
           const n    = info.text.length;
           const len  = endRow - runStart;
@@ -755,7 +801,13 @@ function renderSheet(p){
       flush(r);
     }
   }
-  s.el.querySelector(".pad").innerHTML = h;
+  return h;
+}
+
+function renderSheet(p){
+  const s = EditorState.sheets[p]; if (!s || s.rendered) return;
+  s.rendered = true;
+  s.el.querySelector(".pad").innerHTML = gridInnerHtml(EditorState.pages[p] || [], EditorState.rubyRuns);
 }
 
 /* ============================================================
@@ -850,9 +902,55 @@ function updateStats(){
   document.getElementById("stChars").textContent = body.toLocaleString();
   document.getElementById("stLines").textContent = EditorState.columns.length.toLocaleString();
   document.getElementById("stSheets").textContent = EditorState.pages.length.toLocaleString();
-  document.getElementById("stMai400").textContent = (Math.ceil(body / 400)).toLocaleString();
+  const mai400 = Math.ceil(body / 400);
+  document.getElementById("stMai400").textContent = mai400.toLocaleString();
   document.getElementById("stParas").textContent = EditorState.paras.length.toLocaleString();
   document.getElementById("stRuby").textContent = rubyN.toLocaleString();
+  updateGridMatchHint();
+
+  /* REQ-P0-05: 400字詰換算 100〜800枚の目安からの逸脱を警告（あくまで注意喚起。書き出しは止めない） */
+  const hintMai = document.getElementById("hintMaiRange");
+  if (hintMai){
+    if (body === 0){
+      hintMai.textContent = "";
+    } else if (mai400 < 100){
+      hintMai.textContent = "※ 応募規定の目安（100〜800枚）に対し、分量が少ない可能性があります。";
+      hintMai.style.color = "#e0a030";
+    } else if (mai400 > 800){
+      hintMai.textContent = "※ 応募規定の目安（100〜800枚）を超えている可能性があります。";
+      hintMai.style.color = "#e0a030";
+    } else {
+      hintMai.textContent = "応募規定の目安（100〜800枚）の範囲内です。";
+      hintMai.style.color = "";
+    }
+  }
+}
+
+/* REQ-P0-02: 現在の原稿設定（字詰め・行数）がコンテスト規定の40×30と異なる場合に注意喚起する。
+   応募用PDFは常に「原稿設定」の現在値をそのまま使う（他の応募先にも使える汎用エディタとして、
+   40×30を強制はしない）ため、規定と違う設定のまま書き出してしまう事故を防ぐ目的で表示のみ変える。 */
+function updateGridMatchHint(){
+  const hint = document.getElementById("hintGridMatch");
+  if (!hint) return;
+  const matches = opt.charsPerLine === 40 && opt.linesPerPage === 30;
+  if (matches){
+    hint.textContent = "用紙はA4縦・余白20mm。現在の原稿設定（40字×30行）は応募規定と一致しています。";
+    hint.style.color = "";
+  } else {
+    hint.textContent = "※ 現在の原稿設定は" + opt.charsPerLine + "字×" + opt.linesPerPage +
+      "行です。応募用PDFはこの設定のまま出力されます。応募規定（40字×30行）に合わせるには左の「原稿設定」を変更してください。";
+    hint.style.color = "#e0a030";
+  }
+}
+
+/* 梗概の文字数カウント（REQ-P0-04：原稿用紙5枚＝2000字換算の目安を超えたら警告） */
+function updateSynopsisStats(){
+  const el = document.getElementById("taSynopsis");
+  const st = document.getElementById("stSynopsis");
+  if (!el || !st) return;
+  const n = el.value.length;
+  st.textContent = n.toLocaleString() + " / 2000";
+  st.style.color = n > 2000 ? "#e0654a" : "";
 }
 
 /* ============================================================
@@ -861,9 +959,14 @@ function updateStats(){
 const DRAFT_KEY = "genkou-draft";
 let saveTimer = null;
 
+const TITLE_KEY = "genkou-draft-title";
+const SYNOPSIS_KEY = "genkou-draft-synopsis";
+
 function saveDraft() {
   try {
     localStorage.setItem(DRAFT_KEY, ta.value);
+    localStorage.setItem(TITLE_KEY, document.getElementById("inTitle").value);
+    localStorage.setItem(SYNOPSIS_KEY, document.getElementById("taSynopsis").value);
   } catch (e) {
     console.warn("Failed to save draft to localStorage:", e);
   }
@@ -873,6 +976,12 @@ function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(saveDraft, 1000);
 }
+
+document.getElementById("taSynopsis").addEventListener("input", () => {
+  updateSynopsisStats();
+  scheduleSave();
+});
+document.getElementById("inTitle").addEventListener("input", scheduleSave);
 
 let composing = false, raf = null;
 function scheduleRelayout(){
@@ -980,6 +1089,151 @@ document.getElementById("btnPdf").onclick = () => {
     window.removeEventListener("afterprint", restore);
     isPrinting = false;
     window.isPrinting = false;
+  };
+  window.addEventListener("afterprint", restore);
+  setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 150);
+};
+
+/* --- 応募用PDF（A4縦・余白20mm・ノンブル付き。梗概＋本文を1ファイルに結合して印刷） --- */
+const subRoot = document.getElementById("subRoot");
+/* innerHTML="" だけでなく子要素も明示的に外す（appendChild で積んだ実ノードを確実に破棄するため） */
+function clearChildren(el){
+  el.innerHTML = "";
+  while (el.children && el.children.length) el.removeChild(el.children[el.children.length - 1]);
+}
+
+/* テキストを本文と同じ決定論的エンジン（parseSource → layout）で組版し、ページ単位に分割する。
+   parseSource は呼ぶたびに EditorState.rubyRuns / rubyCounter をリセットして作り直す副作用があるため、
+   結果と同時にそのスナップショットを返す（後続の parseSource 呼び出しで上書きされても影響を受けない）。 */
+function buildSubmissionSection(text){
+  const paras = parseSource(text);
+  const cols  = layout(paras);
+  const rubyRuns = new Map(EditorState.rubyRuns);
+  const pages = [];
+  for (let i = 0; i < cols.length; i += opt.linesPerPage)
+    pages.push(cols.slice(i, i + opt.linesPerPage));
+  if (!pages.length) pages.push([]);
+  return {pages, rubyRuns};
+}
+
+/* 応募用PDFの1枚（.sheet）を組み立てる。見た目の骨格（罫・マス目）は編集画面と共通の
+   gridInnerHtml() を使い、応募用PDF固有の要素（タイトル・「梗概」ラベル・ノンブル）のみをここで足す。 */
+function buildSubmissionSheetEl(cols, rubyRuns, pageNum, opts){
+  const el = document.createElement("div");
+  el.className = "sheet";
+  el.style.width = G.sheetW + "px";
+  el.style.height = G.sheetH + "px";
+
+  let h =
+    '<div class="frame" style="left:' + G.mx + 'px;top:' + G.mtop +
+      'px;width:' + G.frameW + 'px;height:' + G.frameH + 'px"></div>' +
+    '<div class="pad" style="left:' + (G.mx + G.fp) + 'px;top:' + (G.mtop + G.fp) +
+      'px;width:' + G.gridW + 'px;height:' + G.gridH + 'px">' +
+      gridInnerHtml(cols, rubyRuns) + '</div>';
+
+  /* タイトル・ラベルの縦位置は「タイトル行の実高さ（行送り1.15倍として CSS 側と揃える）＋1px」を
+     起点にラベルを積む方式にする。G.mtop の独立比率で決め打ちすると、字詰め・行数の組み合わせによって
+     セルが小さくなった際に両者が重なる（または罫線にかかる）ことがあったため、常にタイトルの下に
+     ラベルが来るよう相対計算に変更した。40×40（最密設定）でも罫線の外に収まることを手計算で確認済み。 */
+  if (opts.titleText != null){
+    const fsT = Math.max(9, Math.round(opt.cell * 0.40));
+    const titleTop = 0;
+    h += '<div class="subtitle" style="top:' + titleTop + 'px;font-size:' + fsT + 'px">' +
+         esc(opts.titleText) + '</div>';
+    if (opts.label){
+      const fsL = Math.max(7, Math.round(opt.cell * 0.28));
+      const labelTop = titleTop + Math.round(fsT * 1.15) + 1;
+      h += '<div class="sublabel" style="top:' + labelTop + 'px;font-size:' + fsL + 'px">' +
+           esc(opts.label) + '</div>';
+    }
+  }
+  if (opts.nombre){
+    const fsN = Math.max(9, Math.round(opt.cell * 0.36));
+    const nomY = G.mtop + G.frameH + Math.round(opt.cell * 0.42);
+    h += '<div class="nombre" style="top:' + nomY + 'px;font-size:' + fsN + 'px">' + pageNum + '</div>';
+  }
+
+  el.innerHTML = h;
+  return el;
+}
+
+/* 応募用PDF専用の @page 規則を書き出し直前にだけ差し込む／取り除く。
+   既存の原稿用紙PDF（A4横・8mm）の @page はスタイルシートに静的に書かれたまま変更しない。
+   後から追加した <style> の @page は同じ詳細度の規則より後勝ちになるため、
+   この <style> が存在する間だけ A4縦・20mm が有効になる。 */
+let subPageStyleEl = null;
+function setSubPageStyle(on){
+  if (on){
+    if (!subPageStyleEl){
+      subPageStyleEl = document.createElement("style");
+      subPageStyleEl.id = "subPageStyle";
+      subPageStyleEl.textContent = "@page{size:A4 portrait;margin:20mm}";
+      document.head.appendChild(subPageStyleEl);
+    }
+  } else if (subPageStyleEl){
+    subPageStyleEl.remove();
+    subPageStyleEl = null;
+  }
+}
+
+let isPrintingSub = false;
+window.isPrintingSub = false;
+document.getElementById("btnSubPdf").onclick = () => {
+  if (isPrintingSub) return;
+  isPrintingSub = true;
+  window.isPrintingSub = true;
+
+  const save = {cell: opt.cell, gut: opt.gut};
+  const nombreOn = document.getElementById("optNombre").checked;
+  const titleRaw = document.getElementById("inTitle").value.trim();
+  const titleText = titleRaw.length ? titleRaw : "（無題）";
+  const synopsisText = document.getElementById("taSynopsis").value;
+
+  /* A4縦・余白20mmにちょうど収まる cell を逆算する。式は原稿用紙PDF（印刷）と同じ考え方で、
+     metrics() の sheetW=cell*unitW / sheetH=cell*unitH という関係を A4縦の可搬領域に当てはめる。 */
+  const availW = (210 - 40) / 25.4 * 96;
+  const availH = (297 - 40) / 25.4 * 96;
+  const unitW = opt.linesPerPage * 1.34 + (hanshinOn() ? 1.5 : 0) + 1.1 + 2.2;
+  const unitH = opt.charsPerLine + 1.1 + 1.8 + 1.4;
+  opt.cell = Math.max(12, Math.floor(Math.min(availW / unitW, availH / unitH)));
+  opt.gut = Math.round(opt.cell * 0.34);
+  document.documentElement.style.setProperty("--cell", opt.cell + "px");
+  document.documentElement.style.setProperty("--gut", opt.gut + "px");
+  G = metrics();
+
+  /* 梗概 → 本文 の順で組版する。本文を最後に解析するため、
+     EditorState.rubyRuns / rubyCounter は最終的に本文由来の状態になり、
+     下の restore() 内の relayout() で通常の編集状態に正しく復元される。 */
+  const synSec  = buildSubmissionSection(synopsisText);
+  const bodySec = buildSubmissionSection(ta.value);
+
+  clearChildren(subRoot);
+  let pageNum = 0;
+  synSec.pages.forEach((cols, i) => {
+    pageNum++;
+    subRoot.appendChild(buildSubmissionSheetEl(cols, synSec.rubyRuns, pageNum,
+      {nombre: nombreOn, titleText: i === 0 ? titleText : null, label: i === 0 ? "梗概" : null}));
+  });
+  bodySec.pages.forEach((cols, i) => {
+    pageNum++;
+    subRoot.appendChild(buildSubmissionSheetEl(cols, bodySec.rubyRuns, pageNum, {nombre: nombreOn}));
+  });
+
+  document.body.classList.add("submitting");
+  setSubPageStyle(true);
+
+  let isRestored = false;
+  const restore = () => {
+    if (isRestored) return;
+    isRestored = true;
+    document.body.classList.remove("submitting");
+    setSubPageStyle(false);
+    clearChildren(subRoot);
+    opt.cell = save.cell; opt.gut = save.gut;
+    relayout();
+    window.removeEventListener("afterprint", restore);
+    isPrintingSub = false;
+    window.isPrintingSub = false;
   };
   window.addEventListener("afterprint", restore);
   setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 150);
@@ -1195,6 +1449,9 @@ if (savedDraft !== null) {
 "「――｜彼女《あのひと》は、どこへ行ったのだろう。」\n" +
 "洛中がその始末であるから、羅生門の修理などは、元より誰も捨てて顧る者がなかった。";
 }
+document.getElementById("inTitle").value = localStorage.getItem(TITLE_KEY) || "";
+document.getElementById("taSynopsis").value = localStorage.getItem(SYNOPSIS_KEY) || "";
+updateSynopsisStats();
 
 relayout();
 setTimeout(() => { stage.scrollLeft = stage.scrollWidth; ta.focus(); ta.selectionStart = ta.selectionEnd = 0; updateCaret(); }, 60);

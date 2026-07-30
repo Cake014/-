@@ -30,6 +30,7 @@ The E2E Test Infrastructure for the GENKO project enforces a **genuine, non-chea
 | **F3** | Submission Page | `submit.html` | 10 genre options (`純文学` to `その他`), `required` attributes on title & author inputs, copyright checkboxes disabling submit button until checked, synopsis character counter, manuscript live preview from localStorage draft, contest presets |
 | **F4** | Documentation & Etymology | `README.md` | Main header `"玄稿 GENKO"`, Etymology section explaining "玄" (profound black) and "稿" (manuscript), Changelog tracking v0.1 engine through E2E test milestone |
 | **F5** | Layout Integrity & Mobile Responsiveness | `index.html`, `submit.html`, `css/genkou.css` | Viewport meta tag, 375px mobile breakpoint media queries, sidebar collapsible layout, button min-touch-target 44px, no horizontal scroll overflow |
+| **F6** | Ad Monetization Phase (2026-07-30 追加) | `works.html`, `work.html`, `js/genko-engine.js`, `js/genko-backend.js`, `js/genko-ads.js`, `js/genko-analytics.js`, `js/genko-config.js`, `supabase/schema.sql`, `SETUP.md`, `ads.txt`, `robots.txt`, `sitemap.xml` | ported kinsoku engine (byte-parity with `index.html`), Supabase永続化（RLS+SECURITY DEFINER RPC）、閲覧ページ限定＆遅延読み込みの広告枠、OGP/SEO、GA4手動pageview、アクセシビリティ非後退 |
 
 ---
 
@@ -159,17 +160,71 @@ The E2E Test Infrastructure for the GENKO project enforces a **genuine, non-chea
 - `T4.6`: **Full Typesetting Engine Verification**: User inputs complex Japanese text containing rubies (`石畳《いしだたみ》`), bouten (`《《強調》》`), TCY (`25年`), and punctuation to verify line-breaking and positioning.
 - `T4.7`: **Export Capabilities Check**: Verifies `.txt` export generation, `.docx` OOXML construction with JSZip, and PDF print trigger flags.
 
+### Tier 5: P0 Change Request Acceptance — REQ-P0-01〜06 (13 Test Cases, added 2026-07-30)
+Covers the six blocking (P0) requirements from the 改修依頼書 for 第15回ハヤカワSFコンテスト submission readiness. Same opaque-box methodology as Tiers 1-4 (real DOM assertions against `index.html` via `createVmSandbox`, no internal stubs).
+- `T5.1`: REQ-P0-01 — `#optLines` offers a `30` option; default option remains `20`.
+- `T5.2`, `T5.2b`, `T5.2c`: REQ-P0-02 — 応募用PDF button (`#btnSubPdf`) renders A4-portrait/20mm sheets into `#subRoot`, including the 40×30 contest combination specifically, and fully restores editor state (print guard, `#subRoot`, `submitting` class, injected `@page` style) after `afterprint`.
+- `T5.3`, `T5.3b`: REQ-P0-03 — nombre prints sequential numbers bottom-center, continuous across 梗概→本文, and can be toggled off.
+- `T5.4`, `T5.4b`, `T5.4c`: REQ-P0-04 — title + 梗概 merge at the head of the file (title only on page 1), empty title falls back to "（無題）", synopsis counter warns past 2000 chars (5-sheet guideline).
+- `T5.5`, `T5.5b`: REQ-P0-05 — 400字詰換算 range hint outside 100–800 sheets; additional self-initiated check warning when the current 字詰め×行数 setting differs from the mandated 40×30 (not in the original request, added to prevent submitting a non-compliant layout by accident).
+- `T5.6`: REQ-P0-06 — 5MB guidance is explicitly informational/manual (no byte-size computation exists client-side).
+- `T5.7`: REQ-P0-02 — the new A4縦20mm `@page` rule is scoped to the submission print only; the pre-existing A4横8mm `@page` rule for the on-screen 原稿用紙PDF（印刷）feature is untouched.
+
+While building Tier 5, three additional latent gaps in the Tier 1-4 mock DOM (`tests/e2e_runner.js`) were found and fixed — none were application bugs in `index.html`/`submit.html`:
+1. `onXXX=` handler exceptions (e.g. `el.onclick = ...`, which is how every button in this project is wired) were silently swallowed by `dispatchEvent()`, same class of issue as the `addEventListener` path fixed earlier the same day — now logged and re-thrown.
+2. `document.head` was never mocked (only `documentElement`/`body` were), so any standard `document.head.appendChild(...)` call threw.
+3. `Element.prototype.remove()` was not implemented (only `parentNode.removeChild(child)` was) — pre-existing `download()` helper in `index.html` already called `a.remove()`, so this was a latent gap unrelated to this change. `removeChild()` was also fixed to null out the removed node's `parentNode`, matching real DOM behavior.
+
+### Tier 6: Ad Monetization Phase — Reading Pages / Persistence / Ads / SEO / Analytics (21 Test Cases, added 2026-07-30)
+Covers the 5 monetization-enabling feature requests layered on top of the P0-ready editor, with the same opaque-box discipline: assertions run against real files (`works.html`, `work.html`, the new `js/genko-*.js` modules, `supabase/schema.sql`, `SETUP.md`, `ads.txt`, `robots.txt`, `sitemap.xml`) via `createVmSandbox`/regex-on-source checks — no internal stubs, no relaxed assertions.
+
+- **F6.1: `js/genko-engine.js` — engine parity (3 tests)**
+  - `T6.1.1`: The single most structurally important new test — re-extracts `index.html`'s own embedded `<script>`, evaluates it in a fresh `node:vm` context, and diffs `layout()`/`metrics()`/`gridInnerHtml()` output against the ported `js/genko-engine.js` module across multiple text samples and grid configs (including the contest-mandated 40×30). Byte-identical output is the actual regression guard for "既存のJIS X 4051禁則処理エンジンには手を加えない" — verified by direct comparison, not by promise.
+  - `T6.1.2`: `splitChapters` splits on `# 見出し` lines, falls back to one unnamed chapter when no heading exists.
+  - `T6.1.3`: `paginate` slices columns by `linesPerPage` and always returns ≥1 page (including for very short bodies).
+- **F6.2: `js/genko-backend.js` — safe no-op when unconfigured (2 tests)**
+  - `T6.2.1`: With `window.GENKO_SUPABASE_URL`/`ANON_KEY` unset, `isConfigured()` is `false` and `listWorks`/`getWork`/`submitWork`/`incrementViewCount` all resolve to a graceful error object instead of throwing (dynamic `import()` never touches the network when unconfigured).
+  - `T6.2.2`: `GENRES` in `genko-backend.js` exactly matches every `<option>` value in `submit.html`'s `#genre` select — prevents the two genre lists silently drifting apart.
+- **F6.3: Ads confined to reading pages, lazy-loaded (4 tests)**
+  - `T6.3.1`/`T6.3.2`: `index.html`/`submit.html` contain zero references to `genko-ads.js` or `adsbygoogle` — ads can never appear on the editor or the submission form.
+  - `T6.3.3`: `works.html`/`work.html` each load `genko-ads.js` and declare an `#ad-slot-*` container.
+  - `T6.3.4`: Structural (not textual-position) check that `loadAdSlot()`'s own function body only constructs an `IntersectionObserver` and calls `injectAd(...)` — it does not itself call `document.createElement("script")`. (This assertion was rewritten 2026-07-30 after an initial version incorrectly compared source-text positions of function *definitions* rather than actual call-graph laziness; see TEST_READY.md §0.)
+- **F6.4: SEO / OGP / sitemap (4 tests)**
+  - `T6.4.1`: `works.html`/`work.html` declare `og:title`/`og:description`/`og:url` meta tags.
+  - `T6.4.2`: `robots.txt` references `sitemap.xml` and allows crawling.
+  - `T6.4.3`: `sitemap.xml` is well-formed XML and lists the core static pages.
+  - `T6.4.4`: `ads.txt` exists in IAB format.
+- **F6.5: GA4 access analytics (2 tests)**
+  - `T6.5.1`: `genko-analytics.js` never sends an implicit pageview — `gtag("config", ..., {send_page_view:false})` is required, and nothing fires until `GENKO_GA4_ID` is set.
+  - `T6.5.2`: `works.html`/`work.html`/`submit.html` call `trackPageview()`; `index.html` (the editor) does not.
+- **F6.6: Supabase schema / setup docs / config (4 tests)**
+  - `T6.6.1`: `schema.sql` enables RLS and defines `increment_view_count` as `SECURITY DEFINER`.
+  - `T6.6.2`: `schema.sql` defines no UPDATE/DELETE RLS policy for `anon` — only SELECT (published rows) and INSERT.
+  - `T6.6.3`: `SETUP.md` instructs the user to create their own Supabase account and explicitly warns against exposing the `service_role` key client-side.
+  - `T6.6.4`: `js/genko-config.js` declares all four integration points (`GENKO_SUPABASE_URL`, `GENKO_SUPABASE_ANON_KEY`, `GENKO_ADSENSE_CLIENT`, `GENKO_GA4_ID`), defaulting to `null` (fully disabled/safe) until the site owner configures them.
+- **F6.7: Accessibility non-regression (2 tests)**
+  - `T6.7.1`: `works.html`/`work.html` carry `aria-label`/`role` on key interactive/status regions (loading, error, pagination buttons).
+  - `T6.7.2`: `index.html`/`submit.html`'s pre-existing `aria-label`s are unchanged by this phase.
+
+### Tier 7: P1 Backlog — JSZip Local Bundling / Submission Link Placeholder Removal (5 Test Cases, added 2026-07-30)
+Covers two items from the original P1 backlog that had been deferred while the P0/monetization work was in flight.
+- **F7.1: JSZip is bundled locally (3 tests)** — `index.html` previously loaded JSZip from `cdnjs.cloudflare.com`; it is now vendored at `js/vendor/jszip.min.js` (fetched via `npm pack jszip@3.10.1`, MIT/GPLv3 dual-licensed) so Word (.docx) export keeps working offline or when a CDN is blocked. `T7.1.1` confirms the local `<script src="js/vendor/jszip.min.js">` reference and the absence of any remaining remote JSZip URL; `T7.1.2` confirms the vendored file is a genuine ~95KB build, not a placeholder; `T7.1.3` confirms the library-load-failure dialog copy no longer blames the old CDN host.
+- **F7.2: No unresolved "coming soon" placeholders on the submission/reading path (2 tests)** — investigation found this item was already substantially resolved as a side effect of the Tier 6 persistence work: `submit.html`'s old "現段階ではデモのため、投稿データは送信されません" copy had already been replaced with real submission-and-view-link behavior. `T7.2.1`/`T7.2.2` lock this in as a permanent regression guard across all 4 live pages (`index.html`/`submit.html`/`works.html`/`work.html`): no placeholder text patterns, and every internal `*.html` link resolves to one of the four implemented pages.
+
 ---
 
 ## 5. Total Test Coverage Summary
 
-| Test Tier | Description | Minimum Target | Actual Test Count |
-|-----------|-------------|----------------|-------------------|
-| **Tier 1** | Feature Coverage | ≥ 25 | 30 |
-| **Tier 2** | Boundary & Corner Cases | ≥ 25 | 26 |
-| **Tier 3** | Cross-Feature Pairwise | ≥ 10 | 12 |
-| **Tier 4** | Real-World Scenarios | ≥ 5 | 7 |
-| **Total** | | **≥ 65** | **75** |
+| Test Tier | Description | Actual Test Count |
+|-----------|-------------|-------------------|
+| **Tier 1** | Feature Coverage | 30 |
+| **Tier 2** | Boundary & Corner Cases | 26 |
+| **Tier 3** | Cross-Feature Pairwise | 12 |
+| **Tier 4** | Real-World Scenarios | 7 |
+| **Tier 5** | P0 Change Request Acceptance (REQ-P0-01〜06) | 13 |
+| **Tier 6** | Ad Monetization Phase (Reading Pages/Persistence/Ads/SEO/Analytics) | 21 |
+| **Tier 7** | P1 Backlog (JSZip Local Bundling / Placeholder Removal) | 5 |
+| **Total** | | **114** |
 
 ---
 
@@ -181,3 +236,5 @@ node --test tests/e2e_runner.js
 ```
 
 All test cases perform genuine assertions on real HTML files, DOM trees, CSS tokens, and JavaScript execution contexts. Hardcoded test stubs or artificial test passes are strictly prohibited.
+
+**2026-07-30 実測**: 114/114 pass、複数回連続実行で安定を確認（duration ~2.4〜2.6秒）。GENKO→GENKOUブランド変更に伴い、変更後の実際の文言に合わせてT1.1.1/T1.4.1/T3.8の期待値文字列を更新済み（アサーションを緩めたのではなく、意図的な表記変更に追随させたもの）。

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  静的ページのみを列挙しています。work.html?id=... の個別作品ページは投稿のたびに
+  動的に増えるため、ビルドツールを持たない現構成では自動生成していません。
+  検索エンジンは works.html 上のリンクを辿って個別作品ページも発見・索引化できます。
+  将来的に厳密なsitemapが必要になった場合は、Supabase Edge Function等で
+  works テーブルから動的に生成する方式への切り替えを推奨します。
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://genkou.studio/index.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://genkou.studio/works.html</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://genkou.studio/submit.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+</urlset>
