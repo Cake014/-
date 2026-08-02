@@ -340,43 +340,15 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
   </div>
 </div>
 
-<script>
+<script type="module">
 "use strict";
 
-/* ============================================================
-   0. 文字クラス定義（JIS X 4051 日本語文書の組版方法）
-   ============================================================ */
-const S = s => new Set(Array.from(s));
-
-const OPEN_BRACKET  = S("（〔［｛〈《「『【〘〖〝‘“｟«([{");
-const CLOSE_BRACKET = S("）〕］｝〉》」』】〙〗〟’”｠»)]}");
-const KUTEN         = S("。．");
-const TOUTEN        = S("、，");
-const KUTOUTEN      = S("。．、，");
-const NAKATEN       = S("・：；:;");
-const KUGIRI        = S("？！‼⁇⁈⁉?!");
-const SMALL_KANA    = S("ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ");
-const ITERATION     = S("ーゝゞヽヾ々〻ｰ");
-const HYPHENS       = S("‐–〜～゠");
-const NO_SPLIT      = S("—―…‥");
-
-/* 行頭禁則文字：行の先頭に置いてはならない */
-const LINE_START_PROHIBITED = new Set([
-  ...CLOSE_BRACKET, ...KUTOUTEN, ...NAKATEN, ...KUGIRI,
-  ...SMALL_KANA, ...ITERATION, ...HYPHENS, ...NO_SPLIT
-]);
-/* 行末禁則文字：行の末尾に置いてはならない */
-const LINE_END_PROHIBITED = OPEN_BRACKET;
-/* 追い込み（一マス同居）が成立する「先行文字」
-   ・句読点＋閉じ括弧 → 縦組みでは句読点の墨が上半分・閉じ括弧が下半分なので重ね置きできる
-   ・閉じ括弧＋閉じ括弧 → 先行側を半マス上げて並べる
-   ！？は字面が全角一杯に及ぶため同居させず、追い出しで処理する（JIS X 4051 で許容） */
-const OIKOMI_OVERLAY = KUTOUTEN;
-const OIKOMI_SHIFT   = CLOSE_BRACKET;
-
-const isKanji = c => /[一-鿿々〆〇ヶヵ]/.test(c);
-const isKatakana = c => /[ァ-ヺー]/.test(c);
-const isDigit = c => /[0-9]/.test(c);
+/* 組版エンジン本体（文字クラス定義・parseSource・packLine・buildLine・layout・gridInnerHtml 等）は
+   js/genko-engine.js に一本化されている。以前は index.html にも同一ロジックの複製が存在したが
+   （二重管理・T6.1.1のバイト一致検証で維持していた）、分割によりこの複製を廃止した。
+   OPEN_BRACKET は本ファイル内で段落頭の一字下げ判定に使うため、そのまま再利用する。 */
+import * as GenkoEngine from "./js/genko-engine.js";
+const { OPEN_BRACKET } = GenkoEngine;
 
 /* ============================================================
    1. 設定
@@ -412,189 +384,16 @@ const EditorState = {
   }
 };
 
+/** 実装は js/genko-engine.js に一本化されている。ここでは既存の呼び出し規約
+    （グローバルな opt / EditorState.rubyRuns を暗黙に使う）を保つための薄いラッパーのみを置く。 */
 function parseSource(src){
-  EditorState.resetRuby();
-  let wordCounter = 0;
-  const paras = [];
-  const lines = src.split("\n");
-  let pos = 0;
-
-  for (const line of lines){
-    const cells = [];
-    let markIdx = -1;          // ｜ で指定されたルビ親文字の開始セル位置
-    let i = 0;
-
-    while (i < line.length){
-      const src0 = pos + i;
-      const c = line[i];
-
-      /* --- 傍点 《《…》》 --- */
-      if (line.startsWith("《《", i)){
-        const close = line.indexOf("》》", i + 2);
-        if (close > -1){
-          const body = line.slice(i + 2, close);
-          for (let k = 0; k < body.length; k++)
-            cells.push(mkCell(body[k], src0 + 2 + k, {bouten:true}));
-          i = close + 2; continue;
-        }
-      }
-
-      /* --- ルビ 《…》 --- */
-      if (c === "《"){
-        const close = line.indexOf("》", i + 1);
-        if (close > -1 && cells.length){
-          const rt = line.slice(i + 1, close);
-          let s;
-          if (markIdx >= 0){ s = markIdx; markIdx = -1; }
-          else {
-            s = cells.length;
-            const last = cells[cells.length - 1].ch;
-            const test = isKanji(last) ? isKanji : (isKatakana(last) ? isKatakana : null);
-            if (test){ while (s > 0 && test(cells[s-1].ch)) s--; }
-            else s = cells.length - 1;
-          }
-          if (s < cells.length && rt.length){
-            const id = ++EditorState.rubyCounter;
-            EditorState.rubyRuns.set(id, {text: rt, len: cells.length - s});
-            for (let k = s; k < cells.length; k++){ cells[k].rubyId = id; cells[k].grp = "r" + id; }
-          }
-          i = close + 1; continue;
-        }
-      }
-
-      /* --- ルビ親文字開始マーカー ｜ --- */
-      if (c === "｜" || c === "|"){ markIdx = cells.length; i++; continue; }
-
-      /* --- 半角英数字（数字・欧文）：原稿用紙の慣習に従い一マスに二字 --- */
-      if (opt.tcy && /[0-9A-Za-z]/.test(c)){
-        let j = i;
-        while (j < line.length && /[0-9A-Za-z]/.test(line[j])) j++;
-        const word = line.slice(i, j);
-        const chunks = [];
-        for (let k = 0; k < word.length; k += 2) chunks.push(word.slice(k, k + 2));
-        /* 直後の半角空白は、末尾チャンクが一字なら同じマスに収める */
-        if (line[j] === " " && chunks[chunks.length - 1].length === 1){
-          chunks[chunks.length - 1] += " "; j++;
-        }
-        const gid = "w" + (++wordCounter);
-        chunks.forEach((ch, k) => cells.push(mkCell(ch, src0 + k * 2,
-          {tcy:true, grp: chunks.length > 1 ? gid : null})));
-        i = j; continue;
-      }
-
-      cells.push(mkCell(c, src0, {}));
-      i++;
-    }
-
-    /* --- 段落頭の一字下げ --- */
-    if (opt.autoIndent && cells.length){
-      const f = cells[0].ch;
-      if (f !== "　" && !OPEN_BRACKET.has(f))
-        cells.unshift(mkCell("　", pos, {virtual:true}));
-    }
-
-    paras.push({cells, srcStart: pos, srcEnd: pos + line.length});
-    pos += line.length + 1;
-  }
+  const { paras, rubyRuns } = GenkoEngine.parseSource(src, opt);
+  EditorState.rubyRuns = rubyRuns;
   return paras;
 }
 
-function mkCell(ch, src, ex){
-  return Object.assign({ch, src, rubyId:null, grp:null, tcy:false, bouten:false, virtual:false}, ex);
-}
-
-/* ============================================================
-   3. 組版：セル列 → 行（列）配列
-   　  JIS X 4051 の禁則・追い込み・追い出し・ぶら下げを決定論的に適用
-   ============================================================ */
-function packLine(cells, start, N){
-  const slots = []; let i = start;
-  while (i < cells.length && slots.length < N){
-    const a = cells[i], b = cells[i+1];
-    if (opt.oikomiAlways && b && KUTOUTEN.has(a.ch) && CLOSE_BRACKET.has(b.ch)){
-      slots.push({cells:[a,b], merged:"overlay", note:"追い込み"}); i += 2;
-    } else {
-      slots.push({cells:[a]}); i++;
-    }
-  }
-  return {slots, end:i};
-}
-
-function buildLine(cells, start, N){
-  let {slots, end} = packLine(cells, start, N);
-  let hang = null;
-  const notes = new Set();
-
-  for (let guard = 0; guard < 80 && end < cells.length; guard++){
-    const next = cells[end];
-    const lastSlot = slots[slots.length - 1];
-    if (!lastSlot) break;
-    const lastCell = lastSlot.cells[lastSlot.cells.length - 1];
-    let acted = false;
-
-    /* (1) 不可分連続体（ルビ親文字・欧文の一語）の分断回避 → まとめて追い出し。
-           ただし連続体が行頭から始まっている場合は逃がしようがないので分割を許す。 */
-    if (next.grp && lastCell.grp === next.grp){
-      let k = slots.length - 1;
-      while (k > 0 && slots[k-1].cells[slots[k-1].cells.length - 1].grp === next.grp) k--;
-      if (k > 0){
-        while (slots.length > k){ end -= slots[slots.length-1].cells.length; slots.pop(); }
-        notes.add(next.grp[0] === "r" ? "ルビ分断回避" : "欧文分断回避");
-        acted = true;
-      }
-    }
-    /* (2) 分離禁止（――／……） */
-    else if (NO_SPLIT.has(next.ch) && lastCell.ch === next.ch && slots.length > 1){
-      end -= lastSlot.cells.length; slots.pop();
-      notes.add("分離禁止"); acted = true;
-    }
-    /* (3) 行末禁則（始め括弧が行末） */
-    else if (LINE_END_PROHIBITED.has(lastCell.ch) && slots.length > 1){
-      end -= lastSlot.cells.length; slots.pop();
-      lastSlot.note = null;
-      notes.add("行末禁則"); acted = true;
-    }
-    /* (4) 行頭禁則 */
-    else if (LINE_START_PROHIBITED.has(next.ch)){
-      const free = opt.oikomi && CLOSE_BRACKET.has(next.ch) && lastSlot.cells.length === 1;
-      const mode = !free ? null
-                 : OIKOMI_OVERLAY.has(lastCell.ch) ? "overlay"
-                 : OIKOMI_SHIFT.has(lastCell.ch)   ? "shift" : null;
-      const nextNext = cells[end + 1];
-      const canHang = opt.burasage && KUTOUTEN.has(next.ch) && !hang
-        && !(nextNext && LINE_START_PROHIBITED.has(nextNext.ch));
-
-      if (mode){
-        lastSlot.cells.push(next); lastSlot.merged = mode; lastSlot.note = "追い込み";
-        end++; notes.add("追い込み"); acted = true;
-      } else if (canHang){
-        hang = next; end++; notes.add("ぶら下げ"); acted = true;
-      } else if (slots.length > 1){
-        end -= lastSlot.cells.length; slots.pop();
-        if (slots.length) slots[slots.length-1].note = "追い出し";
-        notes.add("追い出し"); acted = true;
-      }
-    }
-    if (!acted) break;
-  }
-  return {slots, end, hang, notes:[...notes]};
-}
-
 function layout(paras){
-  const cols = [];
-  for (let p = 0; p < paras.length; p++){
-    const cells = paras[p].cells;
-    if (!cells.length){ cols.push({slots:[], hang:null, notes:[], para:p, srcEnd:paras[p].srcEnd}); continue; }
-    let i = 0;
-    while (i < cells.length){
-      const r = buildLine(cells, i, opt.charsPerLine);
-      if (r.end <= i) r.end = i + 1;                       // 安全弁
-      cols.push({slots:r.slots, hang:r.hang, notes:r.notes, para:p,
-                 srcEnd: (r.end >= cells.length ? paras[p].srcEnd : null)});
-      i = r.end;
-    }
-  }
-  return cols;
+  return GenkoEngine.layout(paras, opt);
 }
 
 /* ============================================================
@@ -606,24 +405,12 @@ const inner = document.getElementById("inner");
 /* EditorState singleton handles COLUMNS, PAGES, SHEETS, PARAS, rubyRuns, rubyCounter */
 let gapX = 30;
 
-function esc(s){ return s.replace(/[&<>]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[m])); }
+const esc = GenkoEngine.esc;
 
 /* ---- 版面メトリクス（原稿用紙の寸法） ---- */
 let G = {};
-function hanshinOn(){ return opt.hanshin && opt.linesPerPage % 2 === 0 && opt.linesPerPage >= 8; }
-function metrics(){
-  const cell = opt.cell, gut = opt.gut, pitch = cell + gut;
-  const gw = hanshinOn() ? Math.round(cell * 1.5) : 0;          // 版心の幅
-  const gridW = opt.linesPerPage * pitch + gw;
-  const gridH = opt.charsPerLine * cell;
-  const fp = Math.round(cell * 0.55);                            // 罫枠の内余白
-  const frameW = gridW + fp * 2, frameH = gridH + fp * 2;
-  const mx = Math.round(cell * 1.1);
-  const mtop = Math.round(cell * 1.8), mbot = Math.round(cell * 1.4);
-  return {cell, gut, pitch, gw, gridW, gridH, fp, frameW, frameH, mx, mtop, mbot,
-          half: opt.linesPerPage / 2,
-          sheetW: frameW + mx * 2, sheetH: frameH + mtop + mbot};
-}
+function hanshinOn(){ return GenkoEngine.hanshinOn(opt); }
+function metrics(){ return GenkoEngine.metrics(opt); }
 /* 列 ci の位置（.pad の右端からの距離） */
 const colRight   = ci => G.gut + ci * G.pitch + (G.gw && ci >= G.half ? G.gw : 0);
 const stripRight = ci => ci * G.pitch + (G.gw && ci >= G.half ? G.gw : 0);
@@ -697,111 +484,7 @@ function observeSheets(){
    渡された cols / rubyRuns 以外はすべて現在の opt / G（=現在の cell・字詰め・行数設定）を参照するため、
    呼び出し側は事前に opt.cell 等と G=metrics() を望みの版面に設定しておくこと。 */
 function gridInnerHtml(cols, rubyRuns){
-  const cell = opt.cell, gut = opt.gut, N = opt.charsPerLine;
-  let h = "";
-
-  /* --- 版心（中央の余白と魚尾） --- */
-  if (G.gw){
-    const gy = Math.round(cell * 0.62), gyH = Math.round(cell * 0.72);
-    h += '<div class="hanshin" style="right:' + (G.half * G.pitch) + 'px;width:' + G.gw +
-         'px;height:' + G.gridH + 'px">' +
-         '<div class="gyobi" style="top:' + Math.round(G.gridH * 0.20) + 'px;width:' + gy +
-           'px;height:' + gyH + 'px"></div>' +
-         '<div class="gbar" style="top:' + Math.round(G.gridH * 0.78) + 'px;width:' + gy +
-           'px;height:' + Math.round(cell * 0.22) + 'px"></div></div>';
-  }
-
-  for (let ci = 0; ci < opt.linesPerPage; ci++){
-    const right = colRight(ci), sright = stripRight(ci);
-    h += '<div class="col" style="right:' + right + 'px;width:' + cell +
-         'px;height:' + (N * cell) + 'px"></div>';
-    const col = cols[ci]; if (!col) continue;
-
-    /* --- 文字 --- */
-    let row = 0;
-    for (const slot of col.slots){
-      const top = row * cell;
-      const c0 = slot.cells[0];
-      if (slot.merged && slot.cells.length === 2){
-        /* 追い込み：字形は一切縮めない。
-           overlay＝句読点＋閉じ括弧。縦組みでは句読点の墨が上半分・閉じ括弧が下半分に
-                    来るため、同じマスに重ねるだけで衝突せず一マスに収まる。
-           shift  ＝閉じ括弧＋閉じ括弧。どちらも墨が下半分なので、先行側を半マス上げる。 */
-        const upper = slot.merged === "shift" ? top - cell / 2 : top;
-        h += '<div class="cel mergeA" style="right:' + right + 'px;top:' + upper + 'px">' +
-             esc(slot.cells[0].ch) + '</div>' +
-             '<div class="cel mergeB" style="right:' + right + 'px;top:' + top + 'px">' +
-             esc(slot.cells[1].ch) + '</div>';
-      } else {
-        h += '<div class="cel' + (c0.tcy ? " tcy" : "") + '" style="right:' + right +
-             'px;top:' + top + 'px">' + esc(c0.ch) + '</div>';
-      }
-      if (opt.debug && slot.note){
-        const kind = slot.note === "追い込み" ? "oikomi" : "oidashi";
-        h += '<div class="mark ' + kind + '" style="right:' + right + 'px;top:' + top +
-             'px;width:' + cell + 'px;height:' + cell + 'px"></div>';
-      }
-      row++;
-    }
-
-    /* --- ぶら下げ（版面の外へ逃がす） --- */
-    if (col.hang){
-      h += '<div class="cel hang" style="right:' + right + 'px;top:' + (N * cell) + 'px">' +
-           esc(col.hang.ch) + '</div>';
-      if (opt.debug)
-        h += '<div class="mark burasage" style="right:' + right + 'px;top:' + (N * cell) +
-             'px;width:' + cell + 'px;height:' + cell + 'px"></div>';
-    }
-
-    /* --- ルビ／傍点（列の右側の空きに縦組みで配置） --- */
-    if (opt.showRuby){
-      let r = 0, runStart = -1, runId = null;
-      const flush = endRow => {
-        if (runId == null) return;
-        const info = rubyRuns.get(runId);
-        if (info && info.text.length){
-          const n    = info.text.length;
-          const len  = endRow - runStart;
-          /* ルビの号数は親文字に対して一定（原則 半角＝親文字の二分）に保つ。
-             親文字より長い場合は字を縮めず、前後へ最大一マスずつ突き出す。 */
-          const fs0  = Math.max(5, Math.min(gut * 0.96, cell * 0.5));
-          let   top  = runStart * cell, hgt = len * cell, fs = fs0;
-          const need = fs0 * n;
-          if (need > hgt){
-            const over = Math.min(need - hgt, cell * 2);
-            top -= over / 2; hgt += over;
-            if (need > hgt) fs = hgt / n;              // 突出しても足りなければ縮める
-          }
-          top = Math.max(0, Math.min(top, opt.charsPerLine * cell - hgt));
-          const step = hgt / n, left = (gut - fs) / 2;
-          let body = "";
-          info.text.split("").forEach((ch, k) => {
-            const t = k * step + (step - fs) / 2;
-            body += '<span style="top:' + t.toFixed(2) + 'px;left:' + left.toFixed(2) +
-                    'px;width:' + fs.toFixed(2) + 'px;height:' + fs.toFixed(2) +
-                    'px;font-size:' + fs.toFixed(2) + 'px;line-height:' + fs.toFixed(2) +
-                    'px">' + esc(ch) + '</span>';
-          });
-          h += '<div class="rubystrip" style="right:' + sright + 'px;top:' + top.toFixed(2) +
-               'px;width:' + gut + 'px;height:' + hgt.toFixed(2) + 'px">' + body + '</div>';
-        }
-        runId = null; runStart = -1;
-      };
-      for (const slot of col.slots){
-        const id = slot.cells[0].rubyId;
-        if (id !== runId){ flush(r); if (id != null){ runId = id; runStart = r; } }
-        if (slot.cells.some(x => x.bouten)){
-          const d = Math.max(2, Math.round(cell * 0.16));
-          h += '<div class="bouten" style="right:' + sright + 'px;top:' + (r * cell) +
-               'px;width:' + gut + 'px;height:' + cell + 'px">' +
-               '<i style="width:' + d + 'px;height:' + d + 'px"></i></div>';
-        }
-        r++;
-      }
-      flush(r);
-    }
-  }
-  return h;
+  return GenkoEngine.gridInnerHtml(cols, rubyRuns, opt, G);
 }
 
 function renderSheet(p){
