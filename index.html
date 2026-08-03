@@ -154,6 +154,13 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
   animation:blink 1.05s step-end infinite; z-index:6; pointer-events:none;
 }
 @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+/* 選択範囲のハイライト。文字（.cel は z-index:3）より下に敷いて可読性を保つ。 */
+.selrect{
+  position:absolute; z-index:2; pointer-events:none;
+  background:rgba(52,120,190,.30); border-radius:1px;
+}
+/* 選択中はキャレットを点滅させない（Word 等と同じ挙動） */
+.caret.hassel{animation:none; opacity:.85}
 .mark{position:absolute; z-index:4; pointer-events:none; border-radius:2px}
 .mark.oikomi{background:rgba(201,162,39,.28)}
 .mark.burasage{background:rgba(41,128,185,.24)}
@@ -196,7 +203,7 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
 /* ---------- print ---------- */
 @media print{
   body{background:#fff; display:block; overflow:visible; height:auto}
-  .topbar,.side,#ta,.overlay,.caret,.mark{display:none !important}
+  .topbar,.side,#ta,.overlay,.caret,.mark,.selrect{display:none !important}
   .main{display:block}
   .stage{overflow:visible; background:#fff; position:static; padding:0}
   .inner{position:static; height:auto !important; width:auto !important}
@@ -278,6 +285,7 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
     <p class="hint" id="hintMaiRange"></p>
     <div class="stat"><span>段落数</span><b id="stParas">0</b></div>
     <div class="stat"><span>ルビ箇所</span><b id="stRuby">0</b></div>
+    <div class="stat"><span>選択中の文字数</span><b id="stSel">0</b></div>
 
     <h3>この行で発動した処理</h3>
     <div id="stNotes"><span class="hint">—</span></div>
@@ -321,6 +329,26 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
     <tr><td>ルビ分断回避</td><td>ルビ親文字の連続体が行をまたぐ場合、まとめて次行へ送る</td></tr>
   </table>
   <p class="hint">これらはすべて規則ベースの決定論的処理です。同じ入力からは常に同じ組版結果が得られます（＝入稿・出力の再現性が保証されます）。</p>
+
+  <h2 style="margin-top:18px">編集操作・ショートカット</h2>
+  <p class="hint">縦書きでは文字が上から下へ、行が右から左へ進みます。矢印キーもこの読み順に合わせています。</p>
+  <table>
+    <tr><th>操作</th><th>動作</th></tr>
+    <tr><td>ドラッグ</td><td>範囲選択</td></tr>
+    <tr><td>ダブルクリック</td><td>単語を選択（漢字・ひらがな・片仮名・英数字の切れ目で判定）</td></tr>
+    <tr><td>トリプルクリック</td><td>段落を選択</td></tr>
+    <tr><td>Shift＋クリック</td><td>現在位置から選択範囲を広げる</td></tr>
+    <tr><td><code>↓</code> / <code>↑</code></td><td>次の文字 / 前の文字へ</td></tr>
+    <tr><td><code>←</code> / <code>→</code></td><td>次の行 / 前の行へ</td></tr>
+    <tr><td>Shift＋矢印</td><td>選択範囲を広げる・狭める</td></tr>
+    <tr><td><code>Home</code> / <code>End</code></td><td>その行の先頭 / 末尾へ</td></tr>
+    <tr><td><code>Ctrl/⌘ + A</code></td><td>すべて選択</td></tr>
+    <tr><td><code>Ctrl/⌘ + C</code> / <code>X</code> / <code>V</code></td><td>コピー / 切り取り / 貼り付け</td></tr>
+    <tr><td><code>Ctrl/⌘ + Z</code> / <code>Shift + Z</code></td><td>取り消し / やり直し</td></tr>
+    <tr><td><code>Tab</code></td><td>全角スペースを挿入</td></tr>
+  </table>
+  <p class="hint">選択中の文字数は左の「統計」に表示されます。</p>
+
   <p style="text-align:right;margin-bottom:0"><button id="btnClose" aria-label="ヘルプダイアログを閉じる">閉じる</button></p>
 </div></div>
 
@@ -434,6 +462,8 @@ function relayout(){
 
   inner.innerHTML = "";
   EditorState.sheets = [];
+  /* シートごと作り直すため、前回描いた選択ハイライトへの参照は破棄する（要素自体は上で消えている） */
+  selRects = new Map();
   inner.style.width = (EditorState.pages.length * (G.sheetW + gapX) + gapX) + "px";
 
   const fsHdr = Math.max(9, Math.round(opt.cell * 0.40));
@@ -465,6 +495,8 @@ function relayout(){
   observeSheets();
   updateStats();
   updateCaret(true);
+  updateSelection();
+  updateSelStat();
 }
 
 let io = null;
@@ -491,6 +523,9 @@ function renderSheet(p){
   const s = EditorState.sheets[p]; if (!s || s.rendered) return;
   s.rendered = true;
   s.el.querySelector(".pad").innerHTML = gridInnerHtml(EditorState.pages[p] || [], EditorState.rubyRuns);
+  /* .pad の innerHTML を差し替えると、そのページに描いてあった選択ハイライトも消える。
+     IntersectionObserver によって選択中に遅れて描画されるページもあるため、ここで描き直す。 */
+  drawSelectionForPage(p);
 }
 
 /* ============================================================
@@ -518,13 +553,136 @@ function findCaretPos(srcIdx){
   return {p: lastP, ci, row: rows};
 }
 
+/* 選択範囲の両端。キャレットは「動かした側の端」（focus）に表示する。
+   selectionDirection を持たない環境（テストの模擬DOM等）では末尾側を focus とみなす。 */
+function selRange(){
+  const a = ta.selectionStart || 0, b = ta.selectionEnd || 0;
+  return {start: Math.min(a, b), end: Math.max(a, b)};
+}
+function selBackward(){ return ta.selectionDirection === "backward"; }
+function caretIndex(){
+  const r = selRange();
+  if (r.start === r.end) return r.start;
+  return selBackward() ? r.start : r.end;
+}
+function selAnchor(){
+  const r = selRange();
+  if (r.start === r.end) return r.start;
+  return selBackward() ? r.end : r.start;
+}
+function hasSelection(){ const r = selRange(); return r.end > r.start; }
+
+/* 選択範囲を textarea 側へ書き戻し、表示を更新する。
+   from→to の向きを保存することで、Shift+矢印での伸縮方向が Word 等と同じになる。 */
+function setSelection(from, to, scroll){
+  const len = ta.value.length;
+  const a = Math.max(0, Math.min(len, from));
+  const b = Math.max(0, Math.min(len, to));
+  const s = Math.min(a, b), t = Math.max(a, b);
+  if (ta.setSelectionRange){
+    try { ta.setSelectionRange(s, t, b < a ? "backward" : "forward"); }
+    catch(_){ ta.selectionStart = s; ta.selectionEnd = t; }
+  } else { ta.selectionStart = s; ta.selectionEnd = t; }
+  refreshCaretAndSelection(scroll);
+}
+function refreshCaretAndSelection(scroll){
+  updateCaret(scroll);
+  updateSelection();
+  updateSelStat();
+}
+
+/* ---- 選択ハイライトの描画 ---- */
+/* ページ単位で矩形を管理する。列ごとに「連続して選択されている行」を1つの矩形にまとめるため、
+   縦組みでは Word の行単位ハイライトと同じ見え方になる。 */
+let selRects = new Map();
+function clearSelectionForPage(p){
+  const arr = selRects.get(p); if (!arr) return;
+  for (const el of arr) if (el.parentNode) el.parentNode.removeChild(el);
+  selRects.delete(p);
+}
+function clearAllSelectionRects(){
+  for (const p of Array.from(selRects.keys())) clearSelectionForPage(p);
+}
+function slotInRange(slot, start, end){
+  for (const c of slot.cells){
+    if (c.virtual) continue;
+    const s = c.src, e = c.src + c.ch.length;
+    if (s < end && e > start) return true;
+  }
+  return false;
+}
+function pageSrcRange(p){
+  const cols = EditorState.pages[p];
+  if (!cols || !cols.length) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (const col of cols){
+    for (const slot of col.slots)
+      for (const c of slot.cells){
+        if (c.virtual) continue;
+        lo = Math.min(lo, c.src); hi = Math.max(hi, c.src + c.ch.length);
+      }
+    if (col.srcEnd != null) hi = Math.max(hi, col.srcEnd);
+  }
+  return lo === Infinity ? null : {lo, hi};
+}
+function drawSelectionForPage(p){
+  clearSelectionForPage(p);
+  const r = selRange();
+  if (r.start === r.end) return;
+  const cols = EditorState.pages[p];
+  const sheet = EditorState.sheets[p];
+  if (!cols || !sheet || !sheet.rendered) return;
+  const pad = sheet.el.querySelector(".pad");
+  if (!pad || !pad.appendChild) return;
+  const els = [];
+  const push = (ci, r0, r1) => {
+    const el = document.createElement("div");
+    el.className = "selrect";
+    el.style.right = colRight(ci) + "px";
+    el.style.top = (r0 * opt.cell) + "px";
+    el.style.width = opt.cell + "px";
+    el.style.height = ((r1 - r0 + 1) * opt.cell) + "px";
+    pad.appendChild(el);
+    els.push(el);
+  };
+  for (let ci = 0; ci < cols.length; ci++){
+    const col = cols[ci];
+    let run = -1;
+    for (let row = 0; row < col.slots.length; row++){
+      const hit = slotInRange(col.slots[row], r.start, r.end);
+      if (hit && run < 0) run = row;
+      else if (!hit && run >= 0){ push(ci, run, row - 1); run = -1; }
+    }
+    if (run >= 0) push(ci, run, col.slots.length - 1);
+  }
+  if (els.length) selRects.set(p, els);
+}
+function updateSelection(){
+  clearAllSelectionRects();
+  const r = selRange();
+  if (r.start === r.end) return;
+  for (let p = 0; p < EditorState.pages.length; p++){
+    const range = pageSrcRange(p);
+    if (!range || range.lo >= r.end || range.hi <= r.start) continue;
+    renderSheet(p);          /* renderSheet 側から drawSelectionForPage が呼ばれる */
+    drawSelectionForPage(p); /* 既に描画済みのページはここで描く（冪等） */
+  }
+}
+function updateSelStat(){
+  const el = document.getElementById("stSel");
+  if (!el) return;
+  const r = selRange();
+  const n = r.end - r.start;
+  el.textContent = n ? n.toLocaleString() : "0";
+}
+
 let caretEl = null;
 function updateCaret(scroll){
-  const pos = findCaretPos(ta.selectionStart);
+  const pos = findCaretPos(caretIndex());
   renderSheet(pos.p);
   if (caretEl && caretEl.parentNode) caretEl.parentNode.removeChild(caretEl);
   caretEl = document.createElement("div");
-  caretEl.className = "caret";
+  caretEl.className = hasSelection() ? "caret hassel" : "caret";
   caretEl.style.right = colRight(pos.ci) + "px";
   caretEl.style.top = (pos.row * opt.cell) + "px";
   caretEl.style.width = opt.cell + "px";
@@ -549,28 +707,159 @@ function updateCaret(scroll){
   }
 }
 
-/* クリックでキャレット移動 */
-stage.addEventListener("mousedown", e => {
-  const sheet = e.target.closest(".sheet"); if (!sheet) return;
-  const p = +sheet.dataset.page;
-  const pad = sheet.querySelector(".pad").getBoundingClientRect();
-  const x = pad.right - e.clientX, y = e.clientY - pad.top;
-  const ci = xToCol(x);
-  const row = Math.max(0, Math.min(opt.charsPerLine, Math.floor(y / opt.cell)));
-  const col = (EditorState.pages[p] || [])[ci];
-  let idx = null;
-  if (col){
-    if (row < col.slots.length) idx = col.slots[row].cells[0].src;
-    else if (col.srcEnd != null) idx = col.srcEnd;
-    else if (col.slots.length){
-      const ls = col.slots[col.slots.length - 1];
-      idx = ls.cells[ls.cells.length - 1].src + ls.cells[ls.cells.length - 1].ch.length;
+/* ============================================================
+   5-2. 選択操作（マウス）
+   ============================================================ */
+
+/* 列 col の row 行目に対応する本文インデックス。行数を超える場合は列の末尾を返す。 */
+function srcInColumn(col, row){
+  if (!col) return null;
+  if (row < col.slots.length){
+    const cells = col.slots[row].cells;
+    return cells.length ? cells[0].src : null;
+  }
+  if (col.srcEnd != null) return col.srcEnd;
+  if (col.slots.length){
+    const ls = col.slots[col.slots.length - 1];
+    const lc = ls.cells[ls.cells.length - 1];
+    return lc.src + lc.ch.length;
+  }
+  return null;
+}
+
+/* ポインタ座標 →（ページ・列・行・マス内の縦位置）。
+   ドラッグ中はシートの外に出ることがあるため、直下にシートが無ければ最も近いシートを使う。 */
+function posFromPoint(clientX, clientY){
+  let sheetEl = null;
+  if (typeof document.elementFromPoint === "function"){
+    const hit = document.elementFromPoint(clientX, clientY);
+    if (hit && hit.closest) sheetEl = hit.closest(".sheet");
+  }
+  if (!sheetEl){
+    let bestD = Infinity;
+    for (const s of EditorState.sheets){
+      const r = s.el.getBoundingClientRect();
+      const dx = clientX < r.left ? r.left - clientX : (clientX > r.right ? clientX - r.right : 0);
+      const dy = clientY < r.top ? r.top - clientY : (clientY > r.bottom ? clientY - r.bottom : 0);
+      const d = dx * dx + dy * dy;
+      if (d < bestD){ bestD = d; sheetEl = s.el; }
     }
   }
-  if (idx != null){ ta.focus(); ta.selectionStart = ta.selectionEnd = idx; updateCaret(false); }
-  else ta.focus();
+  if (!sheetEl) return null;
+  const padEl = sheetEl.querySelector(".pad");
+  if (!padEl) return null;
+  const pad = padEl.getBoundingClientRect();
+  const x = pad.right - clientX, y = clientY - pad.top;
+  const rowF = y / opt.cell;
+  return {
+    p: +sheetEl.dataset.page,
+    ci: xToCol(x),
+    row: Math.max(0, Math.min(opt.charsPerLine, Math.floor(rowF))),
+    frac: rowF - Math.floor(rowF)
+  };
+}
+
+/* pos → 本文インデックス。
+   affinity=true のときはマスの下半分を指していれば「その文字の直後」を返す。
+   縦組みでは文字が上から下へ進むため、これによりドラッグで最後の1文字まで自然に選べる。 */
+function srcFromPos(pos, affinity){
+  if (!pos) return null;
+  const col = (EditorState.pages[pos.p] || [])[pos.ci];
+  if (!col) return ta.value.length;
+  if (affinity && pos.row < col.slots.length && pos.frac >= 0.5){
+    const cells = col.slots[pos.row].cells.filter(c => !c.virtual);
+    if (cells.length){
+      const lc = cells[cells.length - 1];
+      return lc.src + lc.ch.length;
+    }
+  }
+  const idx = srcInColumn(col, pos.row);
+  return idx == null ? ta.value.length : idx;
+}
+
+/* 単語の区切り判定。形態素解析は行わず、文字種（漢字／ひらがな／片仮名／英数字）の
+   切り替わりを境界とみなす規則ベースの実装。長音符「ー」は直前の仮名に属するものとして扱う。 */
+function charClass(ch){
+  if (!ch) return "";
+  if (ch === "ー" || ch === "ｰ") return "kanaExt";
+  if (/\s/.test(ch)) return "space";
+  if (/[0-9A-Za-zＡ-Ｚａ-ｚ０-９]/.test(ch)) return "latin";
+  if (/[぀-ゟ]/.test(ch)) return "hira";
+  if (/[゠-ヿㇰ-ㇿｦ-ﾟ]/.test(ch)) return "kata";
+  if (/[一-鿿㐀-䶿々]/.test(ch)) return "kanji";
+  return "other";
+}
+function sameWordClass(a, b){
+  if (a === b) return true;
+  const kana = c => c === "hira" || c === "kata" || c === "kanaExt";
+  if (a === "kanaExt" || b === "kanaExt") return kana(a) && kana(b);
+  return false;
+}
+function wordRangeAt(text, idx){
+  if (!text.length) return {start: 0, end: 0};
+  let i = Math.max(0, Math.min(text.length - 1, idx));
+  if (idx >= text.length) i = text.length - 1;
+  if (text[i] === "\n") return {start: i, end: i};
+  const cls = charClass(text[i]);
+  if (cls === "other" || cls === "space") return {start: i, end: i + 1};
+  let s = i, e = i + 1;
+  while (s > 0 && text[s - 1] !== "\n" && sameWordClass(charClass(text[s - 1]), cls)) s--;
+  while (e < text.length && text[e] !== "\n" && sameWordClass(charClass(text[e]), cls)) e++;
+  return {start: s, end: e};
+}
+function paragraphRangeAt(text, idx){
+  const i = Math.max(0, Math.min(text.length, idx));
+  const s = text.lastIndexOf("\n", Math.max(0, i - 1)) + 1;
+  let e = text.indexOf("\n", i);
+  if (e < 0) e = text.length;
+  return {start: s, end: e};
+}
+
+let dragAnchor = null, dragging = false;
+
+stage.addEventListener("mousedown", e => {
+  if (e.button != null && e.button !== 0) return;
+  const pos = posFromPoint(e.clientX, e.clientY);
+  const idx = srcFromPos(pos, true);
+  ta.focus();
+  if (idx == null){ e.preventDefault(); return; }
+
+  const clicks = e.detail || 1;
+  if (clicks === 2){
+    const w = wordRangeAt(ta.value, srcFromPos(pos, false));
+    dragAnchor = w.start;
+    setSelection(w.start, w.end, false);
+    e.preventDefault();
+    return;
+  }
+  if (clicks >= 3){
+    const pr = paragraphRangeAt(ta.value, srcFromPos(pos, false));
+    dragAnchor = pr.start;
+    setSelection(pr.start, pr.end, false);
+    e.preventDefault();
+    return;
+  }
+
+  if (e.shiftKey){
+    /* Shift+クリック：既存のアンカーを保ったまま範囲を伸ばす */
+    const anchor = dragAnchor != null ? dragAnchor : selAnchor();
+    dragAnchor = anchor;
+    setSelection(anchor, idx, false);
+  } else {
+    dragAnchor = idx;
+    setSelection(idx, idx, false);
+  }
+  dragging = true;
   e.preventDefault();
 });
+
+window.addEventListener("mousemove", e => {
+  if (!dragging || dragAnchor == null) return;
+  const idx = srcFromPos(posFromPoint(e.clientX, e.clientY), true);
+  if (idx == null) return;
+  setSelection(dragAnchor, idx, false);
+});
+window.addEventListener("mouseup", () => { dragging = false; });
 
 /* ============================================================
    6. 統計
@@ -678,16 +967,98 @@ ta.addEventListener("input", () => {
 ta.addEventListener("compositionstart", () => composing = true);
 ta.addEventListener("compositionend", () => { composing = false; scheduleRelayout(); });
 ["keyup","click","select","focus"].forEach(ev =>
-  ta.addEventListener(ev, () => { if (!composing) updateCaret(); }));
+  ta.addEventListener(ev, () => { if (!composing) refreshCaretAndSelection(); }));
+
+/* 文字の挿入。textarea の value を直接書き換えるとブラウザの undo 履歴が壊れるため、
+   まず execCommand("insertText") を試し、使えない環境でだけ従来どおり value を書き換える。 */
+function insertText(t){
+  let ok = false;
+  try { ok = !!(document.execCommand && document.execCommand("insertText", false, t)); }
+  catch(_){ ok = false; }
+  if (!ok){
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    ta.value = ta.value.slice(0, s) + t + ta.value.slice(e);
+    ta.selectionStart = ta.selectionEnd = s + t.length;
+  }
+  scheduleRelayout();
+  scheduleSave();
+}
+
+/* 縦書きの読み順に合わせたキャレット移動先を返す。該当しないキーなら null。
+   縦組みでは文字が上から下へ進み、行は右から左へ進むため、
+   ↓＝次の文字／↑＝前の文字／←＝次の行／→＝前の行 とする。 */
+function navTarget(e){
+  const cur = caretIndex();
+  const len = ta.value.length;
+  const colOf = idx => {
+    const pos = findCaretPos(idx);
+    return {g: pos.p * opt.linesPerPage + pos.ci, row: pos.row};
+  };
+  switch (e.key){
+    case "ArrowDown": return Math.min(len, cur + 1);
+    case "ArrowUp":   return Math.max(0, cur - 1);
+    case "ArrowLeft":
+    case "ArrowRight": {
+      const d = e.key === "ArrowLeft" ? 1 : -1;
+      const c = colOf(cur);
+      const g = c.g + d;
+      if (g < 0) return 0;
+      if (g >= EditorState.columns.length) return len;
+      const idx = srcInColumn(EditorState.columns[g], c.row);
+      return idx == null ? cur : idx;
+    }
+    case "Home": {
+      const c = colOf(cur);
+      const idx = srcInColumn(EditorState.columns[c.g], 0);
+      return idx == null ? cur : idx;
+    }
+    case "End": {
+      const c = colOf(cur);
+      const col = EditorState.columns[c.g];
+      if (!col) return cur;
+      const idx = srcInColumn(col, col.slots.length);
+      return idx == null ? cur : idx;
+    }
+    default: return null;
+  }
+}
+
 ta.addEventListener("keydown", e => {
+  const mod = e.metaKey || e.ctrlKey;
+
+  if (mod && (e.key === "a" || e.key === "A")){
+    e.preventDefault();
+    dragAnchor = 0;
+    setSelection(0, ta.value.length, false);
+    return;
+  }
+
   if (e.key === "Tab"){
     e.preventDefault();
-    const s = ta.selectionStart;
-    ta.value = ta.value.slice(0, s) + "　" + ta.value.slice(ta.selectionEnd);
-    ta.selectionStart = ta.selectionEnd = s + 1;
-    scheduleRelayout();
+    insertText("　");
+    return;
+  }
+
+  /* 修飾キー併用時（Cmd+←で行頭へ等）は textarea 標準の挙動に任せる */
+  if (composing || mod || e.altKey) return;
+
+  const target = navTarget(e);
+  if (target == null) return;
+  e.preventDefault();
+  if (e.shiftKey){
+    const anchor = dragAnchor != null && hasSelection() ? dragAnchor : selAnchor();
+    dragAnchor = anchor;
+    setSelection(anchor, target, true);
+  } else {
+    dragAnchor = target;
+    setSelection(target, target, true);
   }
 });
+
+/* 貼り付け・切り取りは textarea 標準の動作に任せ、input イベント経由で再組版される。
+   ここでは組版結果に追随してキャレットと選択表示を更新するだけ。 */
+["cut","paste"].forEach(ev =>
+  ta.addEventListener(ev, () => setTimeout(() => refreshCaretAndSelection(true), 0)));
 document.addEventListener("mousedown", e => {
   if (!e.target.closest(".side") && !e.target.closest(".topbar") && !e.target.closest(".modal"))
     setTimeout(() => ta.focus(), 0);
@@ -1137,7 +1508,7 @@ document.getElementById("taSynopsis").value = localStorage.getItem(SYNOPSIS_KEY)
 updateSynopsisStats();
 
 relayout();
-setTimeout(() => { stage.scrollLeft = stage.scrollWidth; ta.focus(); ta.selectionStart = ta.selectionEnd = 0; updateCaret(); }, 60);
+setTimeout(() => { stage.scrollLeft = stage.scrollWidth; ta.focus(); ta.selectionStart = ta.selectionEnd = 0; refreshCaretAndSelection(); }, 60);
 </script>
 </body>
 </html>
