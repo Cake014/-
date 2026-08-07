@@ -1361,10 +1361,16 @@ describe('Tier 7: P1 Backlog (JSZip Local Bundling)', () => {
         }
       }
     });
-    it('T7.2.2: every internal *.html link across the 4 live pages points to one of the real, implemented pages', () => {
-      const validTargets = new Set(['index.html', 'submit.html', 'works.html', 'work.html']);
+    // 2026-08-07: 読書室（library.html / read.html）を追加したため、
+    // 実在ページの一覧を更新した。仕様の追加に伴う期待値の変更である。
+    it('T7.2.2: every internal *.html link across the live pages points to one of the real, implemented pages', () => {
+      const validTargets = new Set(['index.html', 'submit.html', 'works.html', 'work.html',
+                                    'library.html', 'read.html']);
       const hrefRe = /href="([^"#]+\.html)[^"]*"/g;
-      for (const [name, html] of [['index.html', indexHtml], ['submit.html', submitHtml], ['works.html', worksHtml], ['work.html', workHtml]]) {
+      for (const [name, html] of [['index.html', indexHtml], ['submit.html', submitHtml],
+                                  ['works.html', worksHtml], ['work.html', workHtml],
+                                  ['library.html', readIfExists('v3/library.html')],
+                                  ['read.html', readIfExists('v3/read.html')]]) {
         let m;
         while ((m = hrefRe.exec(html))) {
           const target = m[1].startsWith('https://genkou.studio/') ? m[1].replace('https://genkou.studio/', '') : m[1];
@@ -1669,7 +1675,9 @@ describe('Tier 9: Deployment Layout Integrity (GitHub Pages)', () => {
     ['index.html', indexHtml],
     ['submit.html', submitHtml],
     ['works.html', worksHtml],
-    ['work.html', workHtml]
+    ['work.html', workHtml],
+    ['library.html', readIfExists('v3/library.html')],
+    ['read.html', readIfExists('v3/read.html')]
   ];
 
   // href="..." / src="..." のうち、外部URL・データURI・アンカー・
@@ -1776,6 +1784,418 @@ describe('Tier 9: Deployment Layout Integrity (GitHub Pages)', () => {
     it('T9.3.2: sitemap.xml と robots.txt が同じドメインを指している', () => {
       assert.ok(sitemapXml.includes('https://genkou.studio/'));
       assert.ok(robotsTxt.includes('https://genkou.studio/sitemap.xml'));
+    });
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * Tier 10: 読書室（青空文庫の名作を縦書きで読む／写経する）
+ *
+ * この層で守りたいのは3点。
+ *   1. 蔵書データが壊れていないこと。存在しない分類やタグを指すと、
+ *      書架の絞り込みが黙って空振りする。
+ *   2. 青空文庫XHTMLの変換規則が、組版エンジンが読める記法を出すこと。
+ *      ここがずれるとルビが全滅するが、画面は「一応表示される」ので
+ *      目視では気づきにくい。エンジンに通すところまでを1本のテストにする。
+ *   3. 写経の判定が、脱字・誤字に対して意図どおり反応すること。
+ * ------------------------------------------------------------------ */
+
+const libraryHtml = readIfExists('v3/library.html');
+const readHtml = readIfExists('v3/read.html');
+
+const Library = await import('../v3/js/genko-library.js');
+const Aozora = await import('../v3/js/genko-aozora.js');
+const Support = await import('../v3/js/genko-reading-support.js');
+const Shakyo = await import('../v3/js/genko-shakyo.js');
+const Engine = await import('../v3/js/genko-engine.js');
+
+// 青空文庫のXHTMLの、実物に即した最小サンプル。
+// ルビ（rp あり／なし）、傍点、外字、改行、見出し、奥付を1つずつ含む。
+const SAMPLE_XHTML = [
+  '<?xml version="1.0" encoding="Shift_JIS"?>',
+  '<html><head><title>見本</title></head><body>',
+  '<div class="metadata"><h1 class="title">見本</h1></div>',
+  '<div id="contents" style="display:none"></div>',
+  '<div class="main_text"><br />',
+  '　<ruby><rb>隴西</rb><rp>（</rp><rt>ろうさい</rt><rp>）</rp></ruby>の',
+  '<ruby><rb>李徴</rb><rt>りちょう</rt></ruby>は<em class="sesame_dot">博学才穎</em>、',
+  '<img src="../../../gaiji/2-01/2-01-79.png" alt="※(「にんべん＋泰」、第4水準2-1-79)" class="gaiji" />となった。<br />',
+  '<h3 class="o-midashi">第一章</h3>',
+  '<div class="jisage_2">字下げの段落。&lt;タグ&gt;も&amp;も出る。</div>',
+  '</div>',
+  '<div class="bibliographical_information"><hr />底本：見本文庫</div>',
+  '</body></html>'
+].join('\n');
+
+describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', () => {
+
+  describe('F10.1: 蔵書データの整合性', () => {
+    it('T10.1.1: 蔵書が空でなく、idが一意である', () => {
+      assert.ok(Library.WORKS.length >= 20, `蔵書が少なすぎる: ${Library.WORKS.length}件`);
+      const ids = Library.WORKS.map(w => w.id);
+      assert.strictEqual(new Set(ids).size, ids.length, 'id が重複している（read.html?id= が別作品を指す）');
+    });
+
+    it('T10.1.2: すべての作品が定義済みの作家・分類・タグ・難易度を指している', () => {
+      const catIds = new Set(Library.CATEGORIES.map(c => c.id));
+      const tagSet = new Set(Library.TAGS);
+      for (const w of Library.WORKS) {
+        assert.ok(Library.AUTHORS[w.personId], `${w.title}: personId ${w.personId} が AUTHORS に無い`);
+        assert.ok(catIds.has(w.cat), `${w.title}: 分類 "${w.cat}" が CATEGORIES に無い`);
+        assert.ok(Library.LEVELS[w.level], `${w.title}: 難易度 ${w.level} が不正`);
+        for (const t of w.tags) {
+          assert.ok(tagSet.has(t), `${w.title}: タグ "${t}" が TAGS に無い（絞り込みに出てこない）`);
+        }
+      }
+    });
+
+    it('T10.1.3: 青空文庫を引くのに必要な値が揃っている', () => {
+      for (const w of Library.WORKS) {
+        assert.ok(Number.isInteger(w.personId) && w.personId > 0, `${w.title}: personId が不正`);
+        assert.ok(Number.isInteger(w.workId) && w.workId > 0, `${w.title}: workId が不正`);
+        assert.ok(['掌編', '短編', '中編', '長編'].includes(w.len), `${w.title}: len "${w.len}" が不正`);
+        assert.ok(['新字新仮名', '新字旧仮名', '旧字旧仮名'].includes(w.notation),
+          `${w.title}: notation "${w.notation}" が不正`);
+        assert.ok(typeof w.learn === 'string' && w.learn.length >= 10,
+          `${w.title}: learn（学べること）が短すぎる`);
+        assert.ok(w.tags.length >= 1, `${w.title}: タグが1つも無い`);
+      }
+    });
+
+    it('T10.1.4: 同じ作家の同じ作品を二重に収録していない', () => {
+      const seen = new Set();
+      for (const w of Library.WORKS) {
+        const key = w.personId + '/' + w.workId;
+        assert.ok(!seen.has(key), `青空文庫の同一作品を二重収録している: ${w.title} (${key})`);
+        seen.add(key);
+      }
+    });
+
+    it('T10.1.5: filterWorks が分類・タグ・難易度・語句で正しく絞る', () => {
+      const all = Library.filterWorks({});
+      assert.strictEqual(all.length, Library.WORKS.length);
+
+      const plot = Library.filterWorks({ cat: 'plot' });
+      assert.ok(plot.length > 0);
+      assert.ok(plot.every(w => w.cat === 'plot'));
+
+      const lv1 = Library.filterWorks({ level: 1 });
+      assert.ok(lv1.length > 0);
+      assert.ok(lv1.every(w => w.level === 1));
+
+      const tagged = Library.filterWorks({ tag: '伏線' });
+      assert.ok(tagged.every(w => w.tags.includes('伏線')));
+
+      const q = Library.filterWorks({ q: '芥川' });
+      assert.ok(q.length > 0, '作家名での検索が効いていない');
+      assert.ok(q.every(w => Library.authorOf(w).includes('芥川')));
+
+      assert.strictEqual(Library.filterWorks({ q: 'ありえない語句zzz' }).length, 0);
+    });
+
+    it('T10.1.6: findWork / authorOf / usedTags が期待どおり動く', () => {
+      const w = Library.WORKS[0];
+      assert.strictEqual(Library.findWork(w.id), w);
+      assert.strictEqual(Library.findWork('存在しないid'), null);
+      assert.ok(Library.authorOf(w).length > 0);
+
+      const tags = Library.usedTags();
+      assert.ok(tags.length > 0);
+      // 収録数の多い順に並んでいること
+      for (let i = 1; i < tags.length; i++) {
+        assert.ok(tags[i - 1][1] >= tags[i][1], 'usedTags が件数の降順になっていない');
+      }
+      // 実際に使われているタグしか出ないこと
+      const used = new Set(Library.WORKS.flatMap(w2 => w2.tags));
+      assert.ok(tags.every(([t]) => used.has(t)));
+    });
+  });
+
+  describe('F10.2: 青空文庫のURL解決と本文変換', () => {
+    it('T10.2.1: 人物IDを6桁ゼロ埋めしたURLを組み立てる', () => {
+      assert.strictEqual(Aozora.pad6(119), '000119');
+      assert.strictEqual(Aozora.pad6(1779), '001779');
+      assert.ok(Aozora.cardUrl(879, 92).endsWith('/cards/000879/card92.html'));
+      assert.ok(Aozora.textUrl(879, '92_14545.html').endsWith('/cards/000879/files/92_14545.html'));
+      // 出典表示は青空文庫本体を指すこと（CDNのURLを利用者に見せない）
+      assert.ok(Aozora.cardPageUrl(879, 92).startsWith('https://www.aozora.gr.jp/'));
+      assert.ok(Aozora.cardUrl(879, 92).startsWith('https://cdn.jsdelivr.net/'));
+    });
+
+    it('T10.2.2: 図書カードから本文XHTMLのファイル名を取り出す', () => {
+      const card = '［<a href="#download">ファイルのダウンロード</a>｜' +
+                   '<a href="./files/92_14545.html">いますぐXHTML版で読む</a>］' +
+                   '<a href="./files/92_ruby_164.zip">zip</a>';
+      assert.strictEqual(Aozora.extractXhtmlFileName(card, 92), '92_14545.html');
+      // zip を先に拾ってしまわないこと
+      assert.ok(!/zip/.test(Aozora.extractXhtmlFileName(card, 92)));
+      assert.strictEqual(Aozora.extractXhtmlFileName('リンクなし', 92), null);
+    });
+
+    it('T10.2.3: 実体参照を二重復号せずに戻す', () => {
+      assert.strictEqual(Aozora.decodeEntities('&lt;p&gt;'), '<p>');
+      assert.strictEqual(Aozora.decodeEntities('a&amp;b'), 'a&b');
+      // &amp;lt; は「&lt;」という文字列であって「<」ではない
+      assert.strictEqual(Aozora.decodeEntities('&amp;lt;'), '&lt;');
+      assert.strictEqual(Aozora.decodeEntities('&#26085;'), '日');
+    });
+
+    it('T10.2.4: 本文だけを切り出し、奥付と目次divを含めない', () => {
+      const main = Aozora.extractMainText(SAMPLE_XHTML);
+      assert.ok(main.includes('隴西'), '本文が取れていない');
+      assert.ok(!main.includes('底本：'), '奥付が混入している');
+      assert.ok(!main.includes('class="title"'), 'metadata が混入している');
+      // 入れ子の div（jisage_2）で途中打ち切りにならないこと
+      assert.ok(main.includes('字下げの段落'), '入れ子divの手前で切れている');
+      assert.strictEqual(Aozora.extractMainText('<html><body>本文div無し</body></html>'), '');
+    });
+
+    it('T10.2.5: ルビを ｜親文字《よみ》 に変換する（rpの有無どちらも）', () => {
+      const { source } = Aozora.convertXhtml(SAMPLE_XHTML);
+      assert.ok(source.includes('｜隴西《ろうさい》'), 'rpありのルビが変換されていない');
+      assert.ok(source.includes('｜李徴《りちょう》'), 'rpなしのルビが変換されていない');
+      assert.ok(!/<ruby|<rt|<rb/.test(source), 'rubyタグが残っている');
+    });
+
+    it('T10.2.6: 傍点・外字・改行・見出し・残存タグを処理する', () => {
+      const { source, gaiji } = Aozora.convertXhtml(SAMPLE_XHTML);
+      assert.ok(source.includes('《《博学才穎》》'), '傍点が変換されていない');
+      assert.ok(source.includes('〓'), '外字が〓に置き換わっていない');
+      assert.strictEqual(gaiji.length, 1, '外字の注記が集まっていない');
+      assert.ok(gaiji[0].includes('にんべん'), '外字の説明（alt）を保持していない');
+      assert.ok(source.includes('第一章'), '見出しが落ちている');
+      assert.ok(source.includes('<タグ>'), '実体参照が戻っていない');
+      assert.ok(!/<[a-z][^>]*>/i.test(source), 'HTMLタグが残っている');
+      assert.ok(!/\n{3,}/.test(source), '空行が3行以上続いている（正規化されていない）');
+    });
+
+    it('T10.2.7: 変換結果を組版エンジンに通すとルビと傍点が認識される', () => {
+      // 変換規則とエンジンの記法がずれていても画面は一応表示されるため、
+      // 「エンジンが実際に解釈できたか」までを1本のテストで押さえる。
+      const { source } = Aozora.convertXhtml(SAMPLE_XHTML);
+      const opt = Engine.defaultOpt({});
+      const { paras, rubyRuns } = Engine.parseSource(source, opt);
+
+      assert.ok(paras.length > 0, '段落が1つも作られていない');
+      assert.ok(rubyRuns.size >= 2, `ルビが認識されていない（認識数 ${rubyRuns.size}）`);
+
+      const rubyTexts = [...rubyRuns.values()].map(r => r.text);
+      assert.ok(rubyTexts.includes('ろうさい'), 'ルビの読みがエンジンに渡っていない');
+
+      const allCells = paras.flatMap(p => p.cells);
+      assert.ok(allCells.some(c => c.bouten), '傍点がエンジンに認識されていない');
+      // ルビ記法の制御文字が本文セルとして残っていないこと
+      assert.ok(!allCells.some(c => c.ch === '《' || c.ch === '｜'),
+        'ルビ記法の記号が本文の文字として組まれている');
+
+      // 版面まで通ること（例外が出ないこと自体が検証）
+      const cols = Engine.layout(paras, opt);
+      assert.ok(cols.length > 0);
+      assert.ok(Engine.paginate(cols, opt.linesPerPage).length > 0);
+    });
+
+    it('T10.2.9: ルビの親文字の中に外字がある場合も壊れない', () => {
+      // 実物の「山月記」に現れる形。外字画像がルビの親文字（rb）の内側に入る。
+      // 外字の置換をルビの変換より先に行わないと、rb の中身にタグが残って
+      // ルビ全体の変換に失敗する。処理順を固定するためのテスト。
+      const frag = '<div class="main_text">' +
+        '<ruby><rb><img src="../../../gaiji/2-01/2-01-79.png" alt="※(「にんべん＋泰」、第4水準2-1-79)" class="gaiji" />貌</rb>' +
+        '<rp>（</rp><rt>ようぼう</rt><rp>）</rp></ruby>を見た。' +
+        '</div><div class="bibliographical_information">底本</div>';
+      const { source, gaiji } = Aozora.convertXhtml(frag);
+      assert.ok(source.includes('｜〓貌《ようぼう》'),
+        `外字入りルビの変換に失敗している: ${JSON.stringify(source)}`);
+      assert.strictEqual(gaiji.length, 1);
+      assert.ok(!/<img|<ruby|<rb/.test(source), 'タグが残っている');
+    });
+
+    it('T10.2.8: 本文中に出典・底本情報が混ざらない', () => {
+      const { source } = Aozora.convertXhtml(SAMPLE_XHTML);
+      assert.ok(!source.includes('底本'), '奥付が本文に混ざっている');
+      assert.ok(!source.includes('青空文庫作成ファイル'), '制作情報が本文に混ざっている');
+    });
+  });
+
+  describe('F10.3: 写経の判定', () => {
+    it('T10.3.1: 改行と空白は一致判定から除く', () => {
+      assert.strictEqual(Shakyo.normalizeForCompare('あ　い\nう え'), 'あいうえ');
+      const r = Shakyo.compare('あいう\nえお', 'あいうえお');
+      assert.strictEqual(r.done, true, '改行の違いだけで不一致にしてはいけない');
+    });
+
+    it('T10.3.2: 先頭からの一致長を数える', () => {
+      assert.strictEqual(Shakyo.commonPrefixLength('あいうえお', 'あいうえお'), 5);
+      assert.strictEqual(Shakyo.commonPrefixLength('あいうえお', 'あいXえお'), 2);
+      assert.strictEqual(Shakyo.commonPrefixLength('あいうえお', ''), 0);
+      assert.strictEqual(Shakyo.commonPrefixLength('', 'あ'), 0);
+    });
+
+    it('T10.3.3: 途中まで書いた状態を「誤りなし・未完了」と判定する', () => {
+      const r = Shakyo.compare('あいうえお', 'あいう');
+      assert.strictEqual(r.matched, 3);
+      assert.strictEqual(r.typedLen, 3);
+      assert.strictEqual(r.modelLen, 5);
+      assert.strictEqual(r.mismatch, null, 'まだ書いていないだけで誤り扱いにしてはいけない');
+      assert.strictEqual(r.done, false);
+      assert.strictEqual(Shakyo.pct(r.progress), 60);
+      assert.strictEqual(Shakyo.pct(r.accuracy), 100);
+    });
+
+    it('T10.3.4: 誤字の位置と、手本が期待する文字を示す', () => {
+      const r = Shakyo.compare('あいうえお', 'あいXえお');
+      assert.strictEqual(r.matched, 2);
+      assert.ok(r.mismatch, '誤りが検出されていない');
+      assert.strictEqual(r.mismatch.index, 2);
+      assert.strictEqual(r.mismatch.expected, 'う');
+      assert.strictEqual(r.mismatch.got, 'X');
+      assert.strictEqual(r.done, false);
+    });
+
+    it('T10.3.5: 脱字があると以降がずれることを検出する', () => {
+      const r = Shakyo.compare('あいうえお', 'あいえお');   // 「う」が抜けた
+      assert.strictEqual(r.matched, 2);
+      assert.ok(r.mismatch);
+      assert.strictEqual(r.mismatch.expected, 'う');
+    });
+
+    it('T10.3.6: 手本より長く書いた場合も誤りとして扱う', () => {
+      const r = Shakyo.compare('あい', 'あいう');
+      assert.strictEqual(r.matched, 2);
+      assert.ok(r.mismatch, '手本を超えて書いた分が見逃されている');
+      assert.strictEqual(r.done, false, '余分に書いた状態を完了にしてはいけない');
+    });
+
+    it('T10.3.7: 空入力・空の手本で例外を出さない', () => {
+      const a = Shakyo.compare('あいう', '');
+      assert.strictEqual(a.matched, 0);
+      assert.strictEqual(a.done, false);
+      assert.strictEqual(Shakyo.pct(a.accuracy), 100);
+
+      const b = Shakyo.compare('', '');
+      assert.strictEqual(b.done, false, '手本が無いのに完了にしてはいけない');
+      assert.strictEqual(Shakyo.pct(b.progress), 0);
+
+      assert.strictEqual(Shakyo.pct(NaN), 0);
+      assert.strictEqual(Shakyo.pct(2), 100);
+      assert.strictEqual(Shakyo.pct(-1), 0);
+    });
+  });
+
+  describe('F10.4: 読書サポートと将来のAI差し込み口', () => {
+    it('T10.4.1: 読了時間は本文長があればそれを優先する', () => {
+      const w = Library.WORKS[0];
+      const byHint = Support.estimateMinutes(w);
+      const byLen = Support.estimateMinutes(w, Support.CHARS_PER_MINUTE * 7);
+      assert.strictEqual(byLen, 7, '本文長からの見積りが効いていない');
+      assert.ok(byHint >= 1);
+      assert.strictEqual(Support.estimateMinutes(w, 1), 1, '1分未満は1分に切り上げる');
+    });
+
+    it('T10.4.2: すべての作品でサポートが組み立てられ、内容が空にならない', () => {
+      for (const w of Library.WORKS) {
+        const s = Support.buildSupport(w, 10000);
+        assert.ok(s.minutes >= 1, `${w.title}: 読了目安が出ていない`);
+        assert.ok(s.level.length > 0, `${w.title}: 難易度の助言が出ていない`);
+        assert.ok(s.focus.length > 0, `${w.title}: 見どころが1つも出ていない（タグに対応する助言が無い）`);
+        assert.ok(s.focus.length <= w.tags.length);
+      }
+    });
+
+    it('T10.4.3: AI未登録でも読書は成立する（差し込み口が空を返す）', async () => {
+      const before = Support.advisorCount();
+      const extras = await Support.collectExtras(Library.WORKS[0], { sourceLength: 100 });
+      assert.ok(Array.isArray(extras));
+      if (before === 0) assert.strictEqual(extras.length, 0);
+    });
+
+    it('T10.4.4: 登録した助言が返り、片方が失敗しても他方は生き残る', async () => {
+      Support.registerAdvisor(async () => { throw new Error('意図的な失敗'); });
+      Support.registerAdvisor(async (w) => [{ title: 'テスト', body: w.title }]);
+      const extras = await Support.collectExtras(Library.WORKS[0], {});
+      assert.strictEqual(extras.length, 1, '例外を出した助言が全体を巻き添えにしている');
+      assert.strictEqual(extras[0].body, Library.WORKS[0].title);
+    });
+
+    it('T10.4.5: 組版エンジンにAIを混ぜない方針が明文化されている', () => {
+      const src = readIfExists('v3/js/genko-reading-support.js');
+      assert.ok(/genko-engine\.js/.test(src) && /AI/.test(src),
+        '組版エンジンへAIを混ぜない旨を、差し込み口の実装に明記しておくこと');
+      const engineSrc = readIfExists('v3/js/genko-engine.js');
+      assert.ok(!/fetch\(|openai|anthropic|api\.key/i.test(engineSrc),
+        '組版エンジンが外部通信・AIに依存してはならない（同じ入力なら常に同じ出力）');
+    });
+  });
+
+  describe('F10.5: ページ構成と公開設定', () => {
+    it('T10.5.1: 書架とリーダーのページが存在する', () => {
+      assert.ok(libraryHtml.length > 0, 'v3/library.html が必要');
+      assert.ok(readHtml.length > 0, 'v3/read.html が必要');
+      assert.ok(libraryHtml.includes('read.html?id='), '書架からリーダーへ遷移できること');
+    });
+
+    it('T10.5.2: 全ページのナビゲーションから読書室へ行ける', () => {
+      for (const [name, html] of [
+        ['index.html', indexHtml], ['works.html', worksHtml],
+        ['work.html', workHtml], ['submit.html', submitHtml]
+      ]) {
+        assert.ok(html.includes('library.html'), `${name} から読書室への導線が無い`);
+      }
+    });
+
+    it('T10.5.3: 出典と権利の説明を利用者に示している', () => {
+      assert.ok(/aozora\.gr\.jp/.test(libraryHtml), '書架に青空文庫への出典表示が無い');
+      assert.ok(/aozora\.gr\.jp/.test(readHtml), 'リーダーに青空文庫への出典表示が無い');
+      assert.ok(/著作権/.test(libraryHtml), '収録基準（著作権）の説明が無い');
+    });
+
+    it('T10.5.4: アクセシビリティの属性を落としていない', () => {
+      assert.ok(/aria-label/.test(libraryHtml), 'library.html に aria-label が無い');
+      assert.ok(/aria-live/.test(readHtml), 'read.html のページ表示に aria-live が無い');
+      assert.ok(/aria-pressed/.test(readHtml), '写経モードの切替に aria-pressed が無い');
+      assert.ok(/<label[^>]*for="shakyo-input"/.test(readHtml), '写経の入力欄にラベルが無い');
+    });
+
+    it('T10.5.5: 新しいファイルがデプロイの配置検証に含まれている', () => {
+      const wf = readIfExists('.github/workflows/deploy-pages.yml');
+      for (const f of ['library.html', 'read.html', 'js/genko-library.js', 'js/genko-aozora.js',
+                       'js/genko-reading-support.js', 'js/genko-shakyo.js']) {
+        assert.ok(wf.includes(f), `配置検証の対象に ${f} を含めること（欠けると公開時に404）`);
+      }
+    });
+
+    it('T10.5.6: sitemap がルート直下のパスを指している', () => {
+      // 旧版は /v2/index.html を指していたが、デプロイでは v3 がルートに入る。
+      assert.ok(!/genkou\.studio\/v[0-9]+\//.test(sitemapXml),
+        'sitemap がバージョン付きパスを指している（公開URLと一致しない）');
+      assert.ok(sitemapXml.includes('https://genkou.studio/library.html'), '読書室が sitemap に無い');
+    });
+
+    it('T10.5.7: sitemap 生成スクリプトが蔵書を全件書き出す', async () => {
+      const { execFileSync } = await import('node:child_process');
+      const os = await import('node:os');
+      const out = path.join(os.tmpdir(), 'genkou-sitemap-test-' + Date.now() + '.xml');
+      execFileSync(process.execPath, [
+        getPath('tools/build-sitemap.mjs'),
+        getPath('seo/sitemap.xml'),
+        getPath('v3/js/genko-library.js'),
+        out
+      ], { cwd: ROOT_DIR });
+
+      const xml = fs.readFileSync(out, 'utf8');
+      fs.unlinkSync(out);
+
+      for (const w of Library.WORKS) {
+        assert.ok(xml.includes('/read.html?id=' + encodeURIComponent(w.id)),
+          `sitemap に ${w.title} が含まれていない`);
+      }
+      assert.ok(xml.trimEnd().endsWith('</urlset>'), 'sitemap の閉じタグが壊れている');
+      assert.ok(xml.includes('https://genkou.studio/library.html'), '元の静的ページが失われている');
+    });
+
+    it('T10.5.8: ワークフローが sitemap 生成を実行する', () => {
+      const wf = readIfExists('.github/workflows/deploy-pages.yml');
+      assert.ok(/node tools\/build-sitemap\.mjs/.test(wf),
+        'デプロイ時に sitemap を生成しないと、蔵書を増やしても検索に出ない');
     });
   });
 });

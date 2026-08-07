@@ -231,24 +231,41 @@ $ git remote add origin https://github.com/Cake014/-.git
 > $ git remote set-url origin https://github.com/Cake014/-.git
 > ```
 
-送信する。
+**(1) 古い認証情報を消しておく。**
+
+Mac は一度使った GitHub のパスワードやトークンをキーチェーンに保存する。古い情報が残っていると、**入力を聞かれることなく即座に失敗する**。先に消しておく。
+
+```
+$ printf "protocol=https\nhost=github.com\n" | git credential reject
+```
+
+何も表示されなくて正常。
+
+**(2) 送信する。**
 
 ```
 $ git push -u origin main --force
 ```
 
-**認証を聞かれる。**
+**(3) ここから先は「入力するコマンド」ではなく、git が画面に出してくる質問。**
+
+まず次の行が表示される。
 
 ```
-Username for 'https://github.com': 
+Username for 'https://github.com':
 ```
-→ `Cake014` と入力して Enter
+
+この行は**打ち込むものではない**。表示されたら、その右のカーソル位置に `Cake014` とだけ打って Enter。
+
+次にこの行が表示される。
 
 ```
-Password for 'https://Cake014@github.com': 
+Password for 'https://Cake014@github.com':
 ```
-→ **STEP 6 でコピーしたトークン**（`ghp_...`）を貼り付けて Enter
-→ **画面には何も表示されないが、正しく入力されている。** そのまま Enter を押すこと
+
+**STEP 6 でコピーしたトークン**（`ghp_` で始まる文字列）を `⌘ + V` で貼り付けて Enter。
+
+> **画面には何も表示されないが、正しく入力されている。** パスワード入力欄なので伏せ字すら出ない仕様。不安でも打ち直さず、そのまま Enter を押すこと。
 
 `Writing objects: 100% ...` と流れ、最後に `branch 'main' set up to track 'origin/main'` が出れば成功。
 
@@ -291,7 +308,10 @@ Password for 'https://Cake014@github.com':
 | `Another git process seems to be running` | ロックファイルが残っている。`rm -f .git/index.lock` を実行してからやり直す |
 | `git status --short` が100行以上出る／`.agents/` が並ぶ | STEP 4 の `git reset` が抜けている。`.gitignore` は既に記録対象に入ったファイルには効かないため、一度 `git reset` してから `git add -A` し直す |
 | `Please tell me who you are` | STEP 2 の名前・メール登録が済んでいない |
-| `Authentication failed` | トークンが違う。STEP 6 で作り直す。パスワードではなくトークンを貼ること |
+| `Invalid username or token. Password authentication is not supported` が**入力を聞かれずに即出る** | Mac のキーチェーンに古い認証情報が残っている。`printf "protocol=https\nhost=github.com\n" \| git credential reject` を実行してから push し直す。これで入力を聞かれるようになる |
+| `zsh: command not found: Username` | `Username for 'https://github.com':` は**git が表示する質問文**であって、打ち込むコマンドではない。この行が出たら、その右に `Cake014` とだけ打つ |
+| `Authentication failed` | トークンが違う。STEP 6 で作り直す。パスワードではなくトークンを貼ること。`workflow` のチェックも忘れずに |
+| 入力を聞かれた**あとで** `Invalid username or token` が出る | 入力した内容が正しいトークンとして認識されていない。よくある順に ①GitHubのログインパスワードを入れてしまった ②トークンをまだ作っていない ③貼り付けが空だった ④トークンが期限切れ／削除済み。STEP 6 でトークンを作り直して再挑戦する。3回試して駄目なら下記「GitHub CLI を使う方法」に切り替えるのが早い |
 | `refusing to allow a Personal Access Token to create or update workflow` | トークンに `workflow` スコープが無い。STEP 6 でチェックを入れて作り直す |
 | `remote origin already exists` | `git remote set-url origin https://github.com/Cake014/-.git` で上書きする |
 | `Updates were rejected` | `--force` を付け忘れている |
@@ -301,7 +321,44 @@ Password for 'https://Cake014@github.com':
 
 ---
 
-## 5. 2回目以降の更新のしかた
+## 4-2. どうしても認証が通らないとき: GitHub CLI を使う方法
+
+トークンの貼り付けは、画面に何も出ないため「本当に貼れたのか」が分からず失敗しやすい。**GitHub CLI（`gh`）を使うとブラウザでログインするだけで済み、トークンのコピーが一切不要になる。** 何度か失敗したらこちらに切り替えるほうが早い。
+
+**(1) インストールする**
+
+<https://github.com/cli/cli/releases/latest> を開き、`gh_..._macOS_arm64.pkg`（Apple シリコン）または `gh_..._macOS_amd64.pkg`（Intel）をダウンロードして実行する。
+
+> 自分の Mac がどちらかは、画面左上のリンゴマーク →「このMacについて」で分かる。「チップ: Apple M1/M2/M3...」なら arm64、「プロセッサ: Intel...」なら amd64。
+
+**(2) ログインする**
+
+ターミナルで:
+
+```
+$ gh auth login
+```
+
+質問が順に出るので、矢印キーで選んで Enter。
+
+| 質問 | 選ぶもの |
+|---|---|
+| What account do you want to log into? | `GitHub.com` |
+| What is your preferred protocol...? | `HTTPS` |
+| Authenticate Git with your GitHub credentials? | `Yes` |
+| How would you like to authenticate? | `Login with a web browser` |
+
+8桁のコード（例 `ABCD-1234`）が表示され、Enter を押すとブラウザが開く。**そのコードを貼り付けて認証**する。
+
+**(3) push する**
+
+```
+$ git push -u origin main --force
+```
+
+今度は何も聞かれずに通る。
+
+> `gh auth login` は必要な権限（`workflow` を含む）を自動で要求するため、スコープの付け忘れも起きない。
 
 一度 STEP 1〜8 を済ませれば、次からは3行だけでよい。トークンは macOS のキーチェーンに記憶されるので再入力も不要。
 

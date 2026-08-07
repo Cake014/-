@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>読書室 — 玄稿 GENKOU</title>
+<meta name="description" content="著作権の切れた名作を、原稿用紙と同じ縦書きで読める読書室。芥川・漱石・太宰・鴎外・中島敦・宮沢賢治・新美南吉の作品を、学べる技法から探せます。写経モードで書き写しながら文体を身につけられます。">
+<link rel="canonical" href="https://genkou.studio/library.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="玄稿 GENKOU">
+<meta property="og:title" content="読書室 — 玄稿 GENKOU">
+<meta property="og:description" content="著作権の切れた名作を縦書きで読み、写経して文体を学ぶ。玄稿（GENKOU）の読書室。">
+<meta property="og:url" content="https://genkou.studio/library.html">
+<meta property="og:image" content="https://genkou.studio/assets/ogp-default.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="css/genkou.css">
+<script src="js/genko-config.js"></script>
+<style>
+  .lib-grid{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));
+    gap:1.1rem; margin-top:1.25rem;
+  }
+  .book-card{ display:flex; flex-direction:column; text-decoration:none; }
+  .book-card h3{ margin:0 0 .35rem; font-size:1.05rem; }
+  .book-meta{ font-size:.8rem; color:var(--text-sub); margin-bottom:.55rem; }
+  .book-learn{ font-size:.86rem; flex:1; line-height:1.65; }
+  .tagrow{ display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.7rem; }
+  .tagchip{
+    font-size:.72rem; padding:.15rem .5rem; border-radius:999px;
+    border:1px solid var(--border-color); color:var(--text-sub); white-space:nowrap;
+  }
+  .lvl{ font-weight:600; }
+  .lvl1{ color:#2f7d4f; } .lvl2{ color:#9a6b16; } .lvl3{ color:#a3452f; }
+  .filter-bar{ display:flex; flex-wrap:wrap; gap:.75rem; align-items:flex-end; }
+  .filter-bar .form-group{ margin-bottom:0; min-width:150px; }
+  .filter-bar .form-group.grow{ flex:1; min-width:200px; }
+  .tagfilter{ display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.9rem; }
+  .tagfilter button{
+    font-size:.78rem; padding:.22rem .62rem; border-radius:999px; cursor:pointer;
+    border:1px solid var(--border-color); background:transparent; color:var(--text-sub);
+  }
+  .tagfilter button[aria-pressed="true"]{
+    background:var(--text-main, #222); color:var(--bg-surface, #fff); border-color:transparent;
+  }
+  .cat-head{ margin:2rem 0 .25rem; }
+  .cat-head h2{ margin:0; font-size:1.15rem; }
+  .cat-head p{ margin:.2rem 0 0; font-size:.85rem; color:var(--text-sub); }
+  .count-note{ font-size:.85rem; color:var(--text-sub); margin-top:1rem; }
+</style>
+</head>
+<body>
+
+<header class="header sticky-header">
+  <a href="index.html" class="brand-logo">玄稿 <small>GENKOU</small></a>
+  <nav class="header-nav">
+    <a href="library.html" class="nav-link active">読書室</a>
+    <a href="works.html" class="nav-link">作品一覧</a>
+    <a href="submit.html" class="nav-link">作品投稿</a>
+    <a href="index.html" class="nav-link">エディタ</a>
+  </nav>
+</header>
+
+<main class="container" style="padding-top:2rem; padding-bottom:2rem;">
+  <h1>読書室</h1>
+  <p class="text-sub">
+    著作権の切れた名作を、原稿用紙と同じ縦書きで読めます。本文は
+    <a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener">青空文庫</a>
+    から取得しています。「何を学びたいか」から作品を探せるように並べました。
+  </p>
+
+  <div class="card" style="margin-top:1.25rem;">
+    <div class="filter-bar">
+      <div class="form-group">
+        <label class="form-label" for="f-cat">分類</label>
+        <select id="f-cat" class="form-control"><option value="">すべて</option></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="f-level">難易度</label>
+        <select id="f-level" class="form-control">
+          <option value="">すべて</option>
+          <option value="1">入門</option>
+          <option value="2">中級</option>
+          <option value="3">上級</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="f-len">分量</label>
+        <select id="f-len" class="form-control">
+          <option value="">すべて</option>
+          <option value="掌編">掌編</option>
+          <option value="短編">短編</option>
+          <option value="中編">中編</option>
+          <option value="長編">長編</option>
+        </select>
+      </div>
+      <div class="form-group grow">
+        <label class="form-label" for="f-q">検索</label>
+        <input id="f-q" class="form-control" type="search" placeholder="書名・作家名・技法">
+      </div>
+    </div>
+
+    <div>
+      <div class="form-label" style="margin-top:1rem;">学びたい技法</div>
+      <div id="f-tags" class="tagfilter" role="group" aria-label="技法で絞り込む"></div>
+    </div>
+  </div>
+
+  <p id="count" class="count-note" role="status"></p>
+  <div id="shelf"></div>
+
+  <div id="ad-slot-library" class="ad-slot" style="min-height:100px; margin-top:2.5rem;" aria-label="広告"></div>
+
+  <section class="card" style="margin-top:2rem;">
+    <h2 style="font-size:1.05rem; margin-top:0;">この読書室について</h2>
+    <p class="text-sub" style="font-size:.88rem; line-height:1.8;">
+      収録しているのは、日本国内で著作権が消滅し、かつ青空文庫で公開されている作品のみです。
+      書名だけで選ぶと実在しない作品や、翻訳の著作権が残る作品を載せてしまうため、
+      すべて青空文庫の作家別作品リストで実在を確認しています。
+      本文は底本のまま表示し、加工していません。
+      解説文は人が書いた固定文で、生成AIによる自動生成は行っていません。
+    </p>
+  </section>
+</main>
+
+<footer class="footer" style="background-color:var(--bg-surface); border-top:1px solid var(--border-color); padding:2rem 1.5rem; margin-top:3rem; text-align:center;">
+  <div style="max-width:1200px; margin:0 auto;">
+    <p class="text-sub" style="font-size:.85rem;">© 2026 玄稿 GENKOU. All rights reserved.</p>
+  </div>
+</footer>
+
+<script type="module">
+"use strict";
+import { CATEGORIES, LEVELS, WORKS, authorOf, filterWorks, usedTags } from "./js/genko-library.js";
+import { estimateMinutes } from "./js/genko-reading-support.js";
+import { loadAdSlot } from "./js/genko-ads.js";
+import { trackPageview } from "./js/genko-analytics.js";
+
+function esc(s){ return String(s).replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m])); }
+
+const fCat = document.getElementById("f-cat");
+const fLevel = document.getElementById("f-level");
+const fLen = document.getElementById("f-len");
+const fQ = document.getElementById("f-q");
+const fTags = document.getElementById("f-tags");
+const shelf = document.getElementById("shelf");
+const countEl = document.getElementById("count");
+
+let activeTag = null;
+
+fCat.innerHTML = '<option value="">すべて</option>' +
+  CATEGORIES.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join("");
+
+fTags.innerHTML = usedTags()
+  .map(([t, n]) => '<button type="button" data-tag="' + esc(t) + '" aria-pressed="false">' +
+                   esc(t) + ' <span style="opacity:.6">' + n + '</span></button>')
+  .join("");
+
+fTags.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-tag]");
+  if (!btn) return;
+  const tag = btn.dataset.tag;
+  activeTag = (activeTag === tag) ? null : tag;
+  for (const b of fTags.querySelectorAll("button")){
+    b.setAttribute("aria-pressed", String(b.dataset.tag === activeTag));
+  }
+  render();
+});
+
+function cardHtml(w){
+  const mins = estimateMinutes(w);
+  return '<a class="card book-card" href="read.html?id=' + encodeURIComponent(w.id) + '">' +
+    '<h3>' + esc(w.title) + '</h3>' +
+    '<div class="book-meta">' + esc(authorOf(w)) + ' ／ ' + esc(w.len) +
+      ' ／ 約' + mins + '分 ／ <span class="lvl lvl' + w.level + '">' +
+      esc(LEVELS[w.level].name) + '</span></div>' +
+    '<p class="book-learn">' + esc(w.learn) + '</p>' +
+    '<div class="tagrow">' + w.tags.map(t => '<span class="tagchip">' + esc(t) + '</span>').join("") + '</div>' +
+  '</a>';
+}
+
+function render(){
+  const base = filterWorks({
+    cat: fCat.value || null,
+    tag: activeTag,
+    level: fLevel.value || null,
+    q: fQ.value
+  });
+  const list = fLen.value ? base.filter(w => w.len === fLen.value) : base;
+
+  countEl.textContent = list.length
+    ? "全" + WORKS.length + "作品のうち " + list.length + "件"
+    : "条件に合う作品がありません。絞り込みを緩めてください。";
+
+  if (!list.length){ shelf.innerHTML = ""; return; }
+
+  // 分類が選ばれていないときは分類ごとの見出しを付けて並べる。
+  if (fCat.value){
+    shelf.innerHTML = '<div class="lib-grid">' + list.map(cardHtml).join("") + '</div>';
+    return;
+  }
+  shelf.innerHTML = CATEGORIES.map(c => {
+    const items = list.filter(w => w.cat === c.id);
+    if (!items.length) return "";
+    return '<div class="cat-head"><h2>' + esc(c.name) + '</h2><p>' + esc(c.desc) + '</p></div>' +
+           '<div class="lib-grid">' + items.map(cardHtml).join("") + '</div>';
+  }).join("");
+}
+
+for (const el of [fCat, fLevel, fLen]) el.addEventListener("change", render);
+fQ.addEventListener("input", render);
+
+render();
+trackPageview("library_view");
+loadAdSlot(document.getElementById("ad-slot-library"));
+</script>
+</body>
+</html>

@@ -73,6 +73,11 @@ jobs:
           # macOS が作る不要ファイルを公開物に混ぜない
           find _site -name '.DS_Store' -delete
 
+      # 読書室の個別ページを sitemap に追記する。蔵書データが唯一の正なので、
+      # sitemap 側に同じ一覧を手書きしない。
+      - name: sitemap に読書室の作品を追記
+        run: node tools/build-sitemap.mjs seo/sitemap.xml v3/js/genko-library.js _site/sitemap.xml
+
       # 組み立て結果を検証する。HTML が参照するパスと実配置がずれていたら
       # ここで落として、404 だらけのサイトを公開してしまう事故を防ぐ。
       - name: 配置結果を検証
@@ -81,9 +86,12 @@ jobs:
           missing=0
           for f in \
             index.html submit.html works.html work.html \
+            library.html read.html \
             css/genkou.css css/genko-reader.css \
             js/genko-engine.js js/genko-config.js js/genko-backend.js \
             js/genko-ads.js js/genko-analytics.js js/vendor/jszip.min.js \
+            js/genko-library.js js/genko-aozora.js \
+            js/genko-reading-support.js js/genko-shakyo.js \
             ads.txt robots.txt sitemap.xml .nojekyll
           do
             if [ ! -f "_site/$f" ]; then

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="page-title">読む — 玄稿 GENKOU</title>
+<meta name="description" id="meta-description" content="著作権の切れた名作を、原稿用紙と同じ縦書きで読めます。写経モードで書き写しながら文体を学べます。">
+<link rel="canonical" id="canonical-link" href="https://genkou.studio/read.html">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="玄稿 GENKOU">
+<meta property="og:title" id="og-title" content="読む — 玄稿 GENKOU">
+<meta property="og:description" id="og-description" content="著作権の切れた名作を縦書きで読み、写経して文体を学ぶ。玄稿（GENKOU）の読書室。">
+<meta property="og:url" id="og-url" content="https://genkou.studio/read.html">
+<meta property="og:image" content="https://genkou.studio/assets/ogp-default.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="css/genkou.css">
+<link rel="stylesheet" href="css/genko-reader.css">
+<script src="js/genko-config.js"></script>
+<style>
+  .ctrlbar{ display:flex; flex-wrap:wrap; gap:.85rem; align-items:flex-end; }
+  .ctrlbar .form-group{ margin-bottom:0; min-width:120px; }
+  .support h2{ font-size:1rem; margin:0 0 .5rem; }
+  .support ul{ margin:.35rem 0 0; padding-left:1.2rem; }
+  .support li{ font-size:.88rem; line-height:1.75; margin-bottom:.25rem; }
+  .support .lead{ font-size:.92rem; line-height:1.8; margin:0 0 .75rem; }
+  .support details{ margin-top:.85rem; }
+  .support summary{ cursor:pointer; font-size:.9rem; font-weight:600; }
+  .srcline{ font-size:.8rem; color:var(--text-sub); margin-top:1rem; line-height:1.7; }
+
+  .shakyo{ display:none; margin-top:1.25rem; }
+  .shakyo.on{ display:block; }
+  .shakyo-split{ display:grid; grid-template-columns:1fr; gap:1rem; }
+  @media (min-width:960px){ .shakyo-split{ grid-template-columns:1fr 1fr; } }
+  .shakyo-pane h3{ font-size:.95rem; margin:0 0 .5rem; }
+  .model-text{
+    writing-mode:vertical-rl; height:min(60vh, 460px); overflow-x:auto; overflow-y:hidden;
+    padding:.9rem; border:1px solid var(--border-color); border-radius:6px;
+    line-height:2; font-size:1rem; white-space:pre-wrap; background:var(--bg-surface);
+  }
+  #shakyo-input{
+    writing-mode:vertical-rl; height:min(60vh, 460px); width:100%;
+    padding:.9rem; border:1px solid var(--border-color); border-radius:6px;
+    line-height:2; font-size:1rem; resize:none; font-family:inherit;
+  }
+  .shakyo-stat{ display:flex; flex-wrap:wrap; gap:1.25rem; margin-top:.85rem; font-size:.85rem; }
+  .shakyo-stat b{ font-size:1.05rem; }
+  .bar{ height:6px; border-radius:999px; background:var(--border-color); overflow:hidden; margin-top:.6rem; }
+  .bar span{ display:block; height:100%; background:#2f7d4f; width:0; transition:width .2s; }
+  .mismatch{ margin-top:.75rem; font-size:.85rem; color:#a3452f; line-height:1.7; }
+  .ok{ margin-top:.75rem; font-size:.85rem; color:#2f7d4f; }
+</style>
+</head>
+<body>
+
+<header class="header sticky-header">
+  <a href="index.html" class="brand-logo">玄稿 <small>GENKOU</small></a>
+  <nav class="header-nav">
+    <a href="library.html" class="nav-link">読書室</a>
+    <a href="works.html" class="nav-link">作品一覧</a>
+    <a href="submit.html" class="nav-link">作品投稿</a>
+    <a href="index.html" class="nav-link">エディタ</a>
+  </nav>
+</header>
+
+<main class="container" style="padding-top:2rem; padding-bottom:2rem;">
+
+  <div id="state-loading" class="card" role="status">
+    <p>本文を読み込んでいます…</p>
+    <p class="text-sub" style="font-size:.85rem;">初回は青空文庫から本文を取得するため、少し時間がかかります。</p>
+  </div>
+
+  <div id="state-error" class="card" style="display:none;" role="alert">
+    <h2>本文を表示できません</h2>
+    <p id="error-message" class="text-sub"></p>
+    <p><a href="library.html" class="btn btn-secondary">読書室へ戻る</a></p>
+  </div>
+
+  <article id="state-book" style="display:none;">
+
+    <div class="card" style="margin-bottom:1.25rem;">
+      <h1 id="b-title" style="margin-bottom:.4rem;"></h1>
+      <p class="text-sub" style="margin-bottom:.6rem;">
+        <span id="b-author"></span> ／ <span id="b-len"></span>
+        ／ 読了目安 約<span id="b-min"></span>分 ／ <span id="b-level"></span>
+      </p>
+      <div id="b-tags"></div>
+      <p class="srcline" id="b-source"></p>
+    </div>
+
+    <section class="card support" style="margin-bottom:1.25rem;">
+      <h2>読む前に</h2>
+      <p class="lead" id="s-learn"></p>
+      <p class="lead" id="s-guide" style="display:none;"></p>
+      <p class="lead" id="s-level" style="color:var(--text-sub);"></p>
+      <details id="s-focus-wrap">
+        <summary>読みながら見るところ</summary>
+        <ul id="s-focus"></ul>
+      </details>
+      <details id="s-gaiji-wrap" style="display:none;">
+        <summary>本文中の〓について</summary>
+        <p class="lead" style="margin-top:.5rem;">
+          〓は、Unicodeに対応する文字が無いためこの環境で表示できない字（外字）です。
+          底本での説明を並べます。
+        </p>
+        <ul id="s-gaiji"></ul>
+      </details>
+      <div id="s-extra"></div>
+    </section>
+
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="ctrlbar">
+        <div class="form-group">
+          <label class="form-label" for="c-cell">文字の大きさ</label>
+          <select id="c-cell" class="form-control">
+            <option value="24">小</option>
+            <option value="30" selected>中</option>
+            <option value="38">大</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="c-chars">1行の字数</label>
+          <select id="c-chars" class="form-control">
+            <option value="20" selected>20字</option>
+            <option value="24">24字</option>
+            <option value="30">30字</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="c-lines">1頁の行数</label>
+          <select id="c-lines" class="form-control">
+            <option value="10">10行</option>
+            <option value="20" selected>20行</option>
+            <option value="24">24行</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="c-jump">頁へ移動</label>
+          <input id="c-jump" class="form-control" type="number" min="1" step="1" style="width:6.5rem;">
+        </div>
+        <div class="form-group">
+          <button type="button" id="btn-shakyo" class="btn btn-primary" aria-pressed="false">写経モード</button>
+        </div>
+      </div>
+      <p class="text-sub" style="font-size:.82rem; margin:.85rem 0 0;">
+        読んでいた頁は自動で記録されます。次に開いたときは続きから始まります。
+        キーボードの左右キーでも頁を送れます。
+      </p>
+    </div>
+
+    <div class="reader-nav">
+      <button type="button" id="btn-prev" class="btn btn-secondary">← 前のページ</button>
+      <span class="reader-pageinfo" id="page-info" aria-live="polite"></span>
+      <button type="button" id="btn-next" class="btn btn-secondary">次のページ →</button>
+    </div>
+
+    <div class="reader-stage" id="reader-stage"></div>
+
+    <div class="reader-nav">
+      <button type="button" id="btn-prev2" class="btn btn-secondary">← 前のページ</button>
+      <span class="reader-pageinfo" id="page-info2" aria-live="polite"></span>
+      <button type="button" id="btn-next2" class="btn btn-secondary">次のページ →</button>
+    </div>
+
+    <section class="card shakyo" id="shakyo" aria-label="写経モード">
+      <h2 style="font-size:1.05rem; margin-top:0;">写経</h2>
+      <p class="text-sub" style="font-size:.86rem; line-height:1.8;">
+        いま開いている頁を書き写します。改行と空白は判定に含めないので、
+        文字そのものと句読点の位置に集中してください。
+        書いた内容は頁ごとに保存されます。
+      </p>
+      <div class="shakyo-split">
+        <div class="shakyo-pane">
+          <h3>手本（<span id="sk-page"></span>）</h3>
+          <div class="model-text" id="sk-model"></div>
+        </div>
+        <div class="shakyo-pane">
+          <h3><label for="shakyo-input">書き写す</label></h3>
+          <textarea id="shakyo-input" spellcheck="false" placeholder="ここに書き写します"></textarea>
+        </div>
+      </div>
+      <div class="shakyo-stat">
+        <div>進捗 <b id="sk-progress">0%</b></div>
+        <div>一致 <b id="sk-accuracy">100%</b></div>
+        <div>字数 <b id="sk-count">0</b> / <span id="sk-total">0</span></div>
+      </div>
+      <div class="bar"><span id="sk-bar"></span></div>
+      <div class="ok" id="sk-ok" style="display:none;">この頁は最後まで一致しました。</div>
+      <div class="mismatch" id="sk-mismatch" style="display:none;"></div>
+      <p style="margin-top:1rem;">
+        <button type="button" id="sk-clear" class="btn btn-secondary">この頁の写経を消す</button>
+      </p>
+    </section>
+
+    <div id="ad-slot-read" class="ad-slot" style="min-height:100px; margin-top:2rem;" aria-label="広告"></div>
+  </article>
+</main>
+
+<footer class="footer" style="background-color:var(--bg-surface); border-top:1px solid var(--border-color); padding:2rem 1.5rem; margin-top:3rem; text-align:center;">
+  <div style="max-width:1200px; margin:0 auto;">
+    <p class="text-sub" style="font-size:.85rem;">© 2026 玄稿 GENKOU. All rights reserved.</p>
+    <p class="text-sub" style="font-size:.8rem;">
+      本文は<a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener">青空文庫</a>のファイルを使用しています。
+    </p>
+  </div>
+</footer>
+
+<script type="module">
+"use strict";
+import { parseSource, layout, metrics, gridInnerHtml, paginate, defaultOpt } from "./js/genko-engine.js";
+import { findWork, authorOf, LEVELS } from "./js/genko-library.js";
+import { loadWork, cardPageUrl } from "./js/genko-aozora.js";
+import { buildSupport, collectExtras } from "./js/genko-reading-support.js";
+import { compare, pct } from "./js/genko-shakyo.js";
+import { loadAdSlot } from "./js/genko-ads.js";
+import { trackPageview } from "./js/genko-analytics.js";
+
+function esc(s){ return String(s).replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m])); }
+function $(id){ return document.getElementById(id); }
+function qs(name){ return new URLSearchParams(location.search).get(name); }
+
+function fail(msg){
+  $("state-loading").style.display = "none";
+  $("error-message").textContent = msg;
+  $("state-error").style.display = "";
+}
+
+/** 1ページ分の本文を平文で取り出す。字下げ用の仮想セルは除く。 */
+function pageText(page){
+  let out = "";
+  for (const col of page || []){
+    for (const slot of col.slots || []){
+      for (const c of slot.cells || []){
+        if (!c.virtual) out += c.ch;
+      }
+    }
+    if (col.hang){
+      const hangCells = col.hang.cells || [col.hang];
+      for (const c of hangCells) if (c && c.ch && !c.virtual) out += c.ch;
+    }
+    out += "\n";
+  }
+  return out.replace(/\n+$/, "");
+}
+
+async function main(){
+  const id = qs("id");
+  if (!id) return fail("作品が指定されていません。");
+
+  const work = findWork(id);
+  if (!work) return fail("指定された作品は読書室に収録されていません。");
+
+  let loaded;
+  try {
+    loaded = await loadWork(work);
+  } catch (e){
+    return fail("青空文庫から本文を取得できませんでした。時間をおいて再度お試しください。（" + (e && e.message ? e.message : "原因不明") + "）");
+  }
+  if (!loaded.source || !loaded.source.trim()){
+    return fail("本文が空でした。青空文庫側のファイル構成が変わった可能性があります。");
+  }
+
+  renderMeta(work, loaded);
+  setupReader(work, loaded);
+
+  $("state-loading").style.display = "none";
+  $("state-book").style.display = "";
+
+  trackPageview("library_read", { work_id: work.id });
+  loadAdSlot($("ad-slot-read"));
+}
+
+function renderMeta(work, loaded){
+  const author = authorOf(work);
+  const support = buildSupport(work, loaded.source.length);
+
+  $("b-title").textContent = work.title;
+  $("b-author").textContent = author;
+  $("b-len").textContent = work.len;
+  $("b-min").textContent = String(support.minutes);
+  $("b-level").textContent = LEVELS[work.level].name;
+  $("b-tags").innerHTML = work.tags.map(t =>
+    '<span style="display:inline-block;padding:2px 8px;margin:0 4px 4px 0;border:1px solid var(--border-color);border-radius:999px;font-size:.78rem;color:var(--text-sub);">' +
+    esc(t) + '</span>').join("");
+
+  $("b-source").innerHTML =
+    '出典：<a href="' + esc(cardPageUrl(work.personId, work.workId)) + '" target="_blank" rel="noopener">青空文庫 図書カード</a>' +
+    '（' + esc(work.notation) + '／本文' + loaded.source.length.toLocaleString() + '字）。' +
+    '本文は底本のまま表示しています。';
+
+  $("s-learn").textContent = work.learn;
+  if (support.guide){ $("s-guide").textContent = support.guide; $("s-guide").style.display = ""; }
+  $("s-level").textContent = support.level;
+  $("s-focus").innerHTML = support.focus.map(f => "<li>" + esc(f) + "</li>").join("");
+  if (!support.focus.length) $("s-focus-wrap").style.display = "none";
+
+  if (loaded.gaiji && loaded.gaiji.length){
+    const uniq = [...new Set(loaded.gaiji)];
+    $("s-gaiji").innerHTML = uniq.map(g => "<li>" + esc(g) + "</li>").join("");
+    $("s-gaiji-wrap").style.display = "";
+  }
+
+  document.title = work.title + "（" + author + "） — 玄稿 GENKOU";
+  $("meta-description").setAttribute("content", work.title + "（" + author + "）を縦書きで読む。" + work.learn);
+  $("og-title").setAttribute("content", work.title + "（" + author + "） — 玄稿 GENKOU");
+  $("og-description").setAttribute("content", work.learn);
+  $("og-url").setAttribute("content", location.href);
+  $("canonical-link").setAttribute("href", location.origin + "/read.html?id=" + encodeURIComponent(work.id));
+
+  // 将来のAI解説はここに差し込まれる。未登録なら何も起きない。
+  collectExtras(work, { sourceLength: loaded.source.length }).then(items => {
+    if (!items.length) return;
+    $("s-extra").innerHTML = items.map(x =>
+      '<details style="margin-top:.85rem;"><summary>' + esc(x.title) + '</summary>' +
+      '<p class="lead" style="margin-top:.5rem;">' + esc(x.body) + '</p></details>').join("");
+  });
+}
+
+function setupReader(work, loaded){
+  const BOOKMARK = "genkou-reading-" + work.id;
+  const SHAKYO = "genkou-shakyo-" + work.id + "-";
+
+  let opt = defaultOpt({ charsPerLine: 20, linesPerPage: 20, cell: 30 });
+  let pages = [], rubyRuns = new Map(), pageIdx = 0;
+
+  function build(keepRatio){
+    const ratio = (keepRatio && pages.length) ? pageIdx / pages.length : null;
+    const parsed = parseSource(loaded.source, opt);
+    rubyRuns = parsed.rubyRuns;
+    pages = paginate(layout(parsed.paras, opt), opt.linesPerPage);
+    if (ratio !== null) pageIdx = Math.min(pages.length - 1, Math.round(ratio * pages.length));
+    pageIdx = Math.max(0, Math.min(pageIdx, pages.length - 1));
+    $("c-jump").max = String(pages.length);
+    render();
+  }
+
+  function render(){
+    const G = metrics(opt);
+    const sheet = document.createElement("div");
+    sheet.className = "sheet";
+    sheet.style.width = G.sheetW + "px";
+    sheet.style.height = G.sheetH + "px";
+    sheet.innerHTML =
+      '<div class="frame" style="left:' + G.mx + 'px;top:' + G.mtop +
+        'px;width:' + G.frameW + 'px;height:' + G.frameH + 'px"></div>' +
+      '<div class="pad" style="left:' + (G.mx + G.fp) + 'px;top:' + (G.mtop + G.fp) +
+        'px;width:' + G.gridW + 'px;height:' + G.gridH + 'px">' +
+        gridInnerHtml(pages[pageIdx] || [], rubyRuns, opt, G) + '</div>';
+    const stage = $("reader-stage");
+    stage.innerHTML = "";
+    stage.appendChild(sheet);
+
+    const info = (pageIdx + 1) + " / " + pages.length + "ページ";
+    $("page-info").textContent = info;
+    $("page-info2").textContent = info;
+    $("c-jump").value = String(pageIdx + 1);
+    for (const b of [$("btn-prev"), $("btn-prev2")]) b.disabled = pageIdx === 0;
+    for (const b of [$("btn-next"), $("btn-next2")]) b.disabled = pageIdx >= pages.length - 1;
+
+    try { localStorage.setItem(BOOKMARK, String(pageIdx)); } catch(e){ /* 保存できなくても読書は続く */ }
+    if ($("shakyo").classList.contains("on")) syncShakyo();
+  }
+
+  function go(delta){
+    const next = pageIdx + delta;
+    if (next < 0 || next >= pages.length) return;
+    pageIdx = next;
+    render();
+    $("reader-stage").scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  $("btn-prev").addEventListener("click", () => go(-1));
+  $("btn-prev2").addEventListener("click", () => go(-1));
+  $("btn-next").addEventListener("click", () => go(1));
+  $("btn-next2").addEventListener("click", () => go(1));
+
+  $("c-jump").addEventListener("change", () => {
+    const n = Number($("c-jump").value);
+    if (Number.isFinite(n) && n >= 1 && n <= pages.length){ pageIdx = n - 1; render(); }
+    else $("c-jump").value = String(pageIdx + 1);
+  });
+
+  for (const [elId, key] of [["c-cell","cell"], ["c-chars","charsPerLine"], ["c-lines","linesPerPage"]]){
+    $(elId).addEventListener("change", () => {
+      opt = defaultOpt({
+        cell: Number($("c-cell").value),
+        charsPerLine: Number($("c-chars").value),
+        linesPerPage: Number($("c-lines").value)
+      });
+      build(true);
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input, textarea, select")) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowLeft"){ e.preventDefault(); go(-1); }
+    else if (e.key === "ArrowRight"){ e.preventDefault(); go(1); }
+  });
+
+  /* ── 写経モード ───────────────────────────── */
+  const skInput = $("shakyo-input");
+
+  function shakyoKey(){ return SHAKYO + pageIdx; }
+
+  function syncShakyo(){
+    const model = pageText(pages[pageIdx] || []);
+    $("sk-model").textContent = model;
+    $("sk-page").textContent = (pageIdx + 1) + "ページ";
+    let saved = "";
+    try { saved = localStorage.getItem(shakyoKey()) || ""; } catch(e){ /* 無視 */ }
+    skInput.value = saved;
+    skInput.dataset.model = model;
+    judge();
+  }
+
+  function judge(){
+    const r = compare(skInput.dataset.model || "", skInput.value);
+    $("sk-progress").textContent = pct(r.progress) + "%";
+    $("sk-accuracy").textContent = pct(r.accuracy) + "%";
+    $("sk-count").textContent = String(r.typedLen);
+    $("sk-total").textContent = String(r.modelLen);
+    $("sk-bar").style.width = pct(r.progress) + "%";
+
+    $("sk-ok").style.display = r.done ? "" : "none";
+    if (r.mismatch){
+      $("sk-mismatch").textContent =
+        r.typedLen + "字目で食い違っています。手本は「…" + r.mismatch.context +
+        "」で、次の字は「" + r.mismatch.expected + "」ですが「" + r.mismatch.got + "」と書かれています。";
+      $("sk-mismatch").style.display = "";
+    } else {
+      $("sk-mismatch").style.display = "none";
+    }
+  }
+
+  skInput.addEventListener("input", () => {
+    judge();
+    try { localStorage.setItem(shakyoKey(), skInput.value); } catch(e){ /* 容量超過は無視 */ }
+  });
+
+  $("sk-clear").addEventListener("click", () => {
+    skInput.value = "";
+    try { localStorage.removeItem(shakyoKey()); } catch(e){ /* 無視 */ }
+    judge();
+    skInput.focus();
+  });
+
+  $("btn-shakyo").addEventListener("click", () => {
+    const panel = $("shakyo");
+    const on = !panel.classList.contains("on");
+    panel.classList.toggle("on", on);
+    $("btn-shakyo").setAttribute("aria-pressed", String(on));
+    $("btn-shakyo").textContent = on ? "写経モードを閉じる" : "写経モード";
+    if (on){ syncShakyo(); panel.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  });
+
+  // 栞。前回の続きから開く。
+  try {
+    const saved = Number(localStorage.getItem(BOOKMARK));
+    if (Number.isFinite(saved) && saved > 0) pageIdx = saved;
+  } catch(e){ /* 保存が読めなくても先頭から読める */ }
+
+  build(false);
+}
+
+main();
+</script>
+</body>
+</html>
