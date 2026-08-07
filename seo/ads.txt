@@ -1,0 +1,7 @@
+# ads.txt — Authorized Digital Sellers
+# https://iabtechlab.com/ads-txt/
+#
+# サイト運営者向け：AdSense審査通過後、実際のパブリッシャーIDに書き換えてください。
+# pub-0000000000000000 の部分を、AdSenseアカウントの「お客様のパブリッシャー ID」
+# （ca-pub-XXXXXXXXXXXXXXXX の ca- を除いた部分）に置き換えます。
+google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

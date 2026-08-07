@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>玄稿 — 縦書き原稿エディタ | GENKOU</title>
+<meta name="description" content="玄稿（GENKOU）は、JIS X 4051準拠の決定論的な禁則処理エンジンを備えた無料の縦書き原稿執筆エディタです。ルビ・傍点・縦中横に対応し、原稿用紙PDF・Word・テキストで書き出せます。">
+<link rel="canonical" href="https://genkou.studio/index.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="玄稿 GENKOU">
+<meta property="og:title" content="玄稿 — 縦書き原稿エディタ | GENKOU">
+<meta property="og:description" content="無料の縦書き原稿執筆エディタ。JIS X 4051準拠の禁則処理、ルビ・傍点・縦中横対応、原稿用紙PDF/Word/テキスト出力。">
+<meta property="og:url" content="https://genkou.studio/index.html">
+<meta property="og:image" content="https://genkou.studio/assets/ogp-default.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/genkou.css">
+<script src="js/vendor/jszip.min.js"></script>
+<style>
+:root{
+  --cell: 28px;
+  --gut: 10px;
+  --ink: #17140f;
+  --rule: #ddab86;
+  --rule-dot: #ecc9ac;
+  --frame: #c4703f;
+  --paper: #fffcf3;
+  --bg: #2b2926;
+  --panel: #38352f;
+  --panel2: #454138;
+  --text: #e8e3d8;
+  --dim: #a49c8c;
+  --accent: #c9a227;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  font-size:13px; display:flex; flex-direction:column; overflow:hidden;
+}
+
+/* ---------- top bar ---------- */
+.topbar{
+  flex:0 0 auto; display:flex; align-items:center; gap:14px;
+  padding:8px 14px; background:var(--panel); border-bottom:1px solid #000;
+}
+.brand{font-weight:700; letter-spacing:.08em; font-size:14px}
+.brand small{font-weight:400; color:var(--dim); margin-left:8px; letter-spacing:0}
+.topbar .sp{flex:1}
+button{
+  font:inherit; color:var(--text); background:var(--panel2);
+  border:1px solid #5c5749; border-radius:4px; padding:5px 11px; cursor:pointer;
+}
+button:hover{background:#524d42}
+button.primary{background:var(--accent); color:#241f10; border-color:#8f7318; font-weight:600}
+button.primary:hover{background:#dcb42f}
+
+/* ---------- layout ---------- */
+.main{flex:1; display:flex; min-height:0}
+.side{
+  flex:0 0 262px; background:var(--panel); border-right:1px solid #000;
+  overflow-y:auto; padding:12px 14px 40px;
+}
+.side h3{
+  font-size:11px; letter-spacing:.14em; color:var(--dim);
+  margin:18px 0 8px; padding-bottom:5px; border-bottom:1px solid #4c473d;
+}
+.side h3:first-child{margin-top:0}
+.row{display:flex; align-items:center; justify-content:space-between; margin:7px 0; gap:8px}
+.row label{color:#d4cec0}
+select,input[type=number]{
+  font:inherit; background:#2e2b26; color:var(--text);
+  border:1px solid #5c5749; border-radius:4px; padding:3px 6px;
+}
+input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
+.hint{color:var(--dim); font-size:11px; line-height:1.65; margin:6px 0 0}
+.stat{display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px dotted #4c473d}
+.stat b{font-variant-numeric:tabular-nums; font-weight:600}
+.badge{display:inline-block; padding:1px 6px; border-radius:3px; background:#4c4638; color:#e3d9bd; font-size:10.5px; margin:2px 3px 0 0}
+
+/* ---------- stage ---------- */
+.stage{flex:1; overflow:auto; position:relative; background:#211f1d; padding:0}
+.inner{position:relative; height:100%}
+.sheet{
+  position:absolute; top:26px; background:var(--paper); color:var(--ink);
+  box-shadow:0 3px 18px rgba(0,0,0,.55);
+  font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","ＭＳ 明朝","MS Mincho",serif;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact;
+}
+/* 罫の外枠（二重罫） */
+.frame{position:absolute; border:1.4px solid var(--frame)}
+.frame::before{
+  content:""; position:absolute; inset:3px; border:.7px solid var(--frame); opacity:.75;
+}
+.sheet .pad{position:absolute; overflow:visible}
+.sheet .nohdr{
+  position:absolute; left:0; right:0; text-align:center;
+  font-family:"Hiragino Mincho ProN","Yu Mincho",serif; color:#a8703f;
+  letter-spacing:.06em; white-space:nowrap;
+}
+.sheet .nohdr i{
+  display:inline-block; border-bottom:.8px solid #cfa27e;
+  width:9em; margin-left:.4em; font-style:normal;
+}
+.sheet .footL,.sheet .footR{
+  position:absolute; color:#b07a4d; font-family:sans-serif; letter-spacing:.08em;
+}
+/* 版心（中央の余白）と魚尾 */
+.hanshin{position:absolute; top:0}
+.gyobi{
+  position:absolute; left:50%; transform:translateX(-50%);
+  background:var(--frame);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 55%,0 100%);
+}
+.gbar{position:absolute; left:50%; transform:translateX(-50%); background:var(--frame)}
+
+.col{
+  position:absolute; top:0; box-shadow:0 0 0 1px var(--rule);
+  background-image:
+    repeating-linear-gradient(to bottom,
+      transparent 0, transparent calc(var(--cell) - 1px),
+      var(--rule) calc(var(--cell) - 1px), var(--rule) var(--cell)),
+    repeating-linear-gradient(to bottom,
+      var(--rule-dot) 0, var(--rule-dot) 2.5px, transparent 2.5px, transparent 6px);
+  background-size:100% 100%, 1px 100%;
+  background-position:0 0, 50% 0;
+  background-repeat:repeat, repeat-y;
+}
+.cel{
+  position:absolute; width:var(--cell); height:var(--cell);
+  writing-mode:vertical-rl; text-orientation:mixed;
+  font-size:calc(var(--cell) * 0.88); line-height:var(--cell);
+  text-align:center; white-space:pre; z-index:3;
+}
+/* 縦中横：半角2桁を一マスに */
+.cel.tcy{text-combine-upright:all; font-size:calc(var(--cell)*0.8)}
+/* 追い込み：「。」＋「」」を一マスに同居。字形は縮めず、
+   縦組みでは「。」の墨が上半分・閉じ括弧の墨が下半分に来る性質を利用して重ねる。 */
+.cel.mergeA,.cel.mergeB{z-index:3}
+.cel.hang{opacity:.95}
+.rubystrip{position:absolute; pointer-events:none; z-index:4}
+.rubystrip span{
+  position:absolute; display:block; writing-mode:vertical-rl; text-orientation:mixed;
+  text-align:center; color:#241d15;
+  font-family:"Hiragino Mincho ProN","Yu Mincho","ＭＳ 明朝",serif;
+}
+.bouten{position:absolute; pointer-events:none; z-index:4}
+.bouten i{
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:var(--ink); border-radius:50%;
+}
+.caret{
+  position:absolute; height:2px; background:#c0392b;
+  animation:blink 1.05s step-end infinite; z-index:6; pointer-events:none;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+/* 選択範囲のハイライト。文字（.cel は z-index:3）より下に敷いて可読性を保つ。 */
+.selrect{
+  position:absolute; z-index:2; pointer-events:none;
+  background:rgba(52,120,190,.30); border-radius:1px;
+}
+/* 選択中はキャレットを点滅させない（Word 等と同じ挙動） */
+.caret.hassel{animation:none; opacity:.85}
+.mark{position:absolute; z-index:4; pointer-events:none; border-radius:2px}
+.mark.oikomi{background:rgba(201,162,39,.28)}
+.mark.burasage{background:rgba(41,128,185,.24)}
+.mark.oidashi{background:rgba(39,174,96,.20)}
+
+#ta{
+  position:fixed; opacity:0; z-index:1; border:0; outline:0; resize:none;
+  padding:0; margin:0; width:2px; height:22px; font-size:16px;
+  background:transparent; color:transparent; overflow:hidden;
+}
+.overlay{
+  position:fixed; inset:0; background:rgba(0,0,0,.6); display:none;
+  align-items:center; justify-content:center; z-index:50;
+}
+.overlay.on{display:flex}
+.modal{
+  background:var(--panel); border:1px solid #5c5749; border-radius:8px;
+  padding:20px 22px; max-width:640px; max-height:80vh; overflow:auto; line-height:1.85;
+}
+.modal h2{margin:0 0 12px; font-size:15px}
+.modal code{background:#2e2b26; padding:1px 5px; border-radius:3px; color:#e6d79a}
+.modal table{border-collapse:collapse; width:100%; margin:10px 0}
+.modal td,.modal th{border:1px solid #55503f; padding:5px 8px; text-align:left; font-size:12px}
+
+/* ---------- 応募用PDF（A4縦・ノンブル・梗概＋本文結合） ---------- */
+#subRoot{display:none}
+.sheet .nombre{
+  position:absolute; left:0; right:0; text-align:center; line-height:1.15;
+  color:#3a3226; letter-spacing:.03em;
+}
+.sheet .subtitle{
+  position:absolute; left:0; right:0; text-align:center; line-height:1.15;
+  color:#241f10; font-weight:700; letter-spacing:.12em;
+}
+.sheet .sublabel{
+  position:absolute; left:0; right:0; text-align:center; line-height:1.15;
+  color:#6b6152; letter-spacing:.2em;
+}
+
+/* ---------- print ---------- */
+@media print{
+  body{background:#fff; display:block; overflow:visible; height:auto}
+  .topbar,.side,#ta,.overlay,.caret,.mark,.selrect{display:none !important}
+  .main{display:block}
+  .stage{overflow:visible; background:#fff; position:static; padding:0}
+  .inner{position:static; height:auto !important; width:auto !important}
+  .sheet{
+    position:relative !important; top:0 !important; right:auto !important; left:auto !important;
+    box-shadow:none; break-after:page; page-break-after:always; margin:0 auto;
+  }
+  .sheet:last-child{break-after:auto; page-break-after:auto}
+  @page{size:A4 landscape; margin:8mm}
+  /* 応募用PDF書き出し中は通常の編集画面（.main）を隠し #subRoot のみを印刷する。
+     用紙サイズ／余白は subPageStyle（<style id="subPageStyle">）が書き出し直前に
+     動的に注入する @page 規則（A4縦・20mm）が、後勝ちで上記の @page を上書きする。 */
+  body.submitting .main{display:none !important}
+  body.submitting #subRoot{display:block !important}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">玄稿 GENKOU <small>v0.1 — JIS X 4051 準拠 決定論的組版エンジン</small></div>
+  <div class="sp"></div>
+  <a href="works.html" class="nav-link" aria-label="作品一覧ページへ移動">作品を読む</a>
+  <a href="submit.html" class="nav-link" aria-label="作品投稿ページへ移動">作品投稿</a>
+  <button id="btnHelp" aria-label="記法ヘルプを表示">記法ヘルプ</button>
+  <button id="btnTxt" aria-label="テキストファイル形式で書き出し">.txt 書き出し</button>
+  <button id="btnDocx" aria-label="Word文書形式で書き出し">.docx 書き出し</button>
+  <button class="primary" id="btnPdf" aria-label="原稿用紙PDFとして印刷">原稿用紙PDF（印刷）</button>
+  <button class="primary" id="btnSubPdf" aria-label="応募用PDF（A4縦・ノンブル付き）として印刷">応募用PDF（A4縦）</button>
+</div>
+
+<div class="main">
+  <aside class="side">
+    <h3>原稿設定</h3>
+    <div class="row"><label>字詰め（1行の字数）</label>
+      <select id="optChars"><option>20</option><option>25</option><option>30</option><option>40</option></select></div>
+    <div class="row"><label>1枚の行数</label>
+      <select id="optLines"><option>20</option><option>10</option><option>25</option><option>30</option><option>40</option></select></div>
+    <div class="row"><label>表示倍率</label>
+      <select id="optZoom"><option value="22">小</option><option value="28" selected>中</option><option value="36">大</option></select></div>
+
+    <div class="row"><label>版心（中央の魚尾）</label><input type="checkbox" id="optHanshin" checked></div>
+
+    <h3>自動組版ルール</h3>
+    <div class="row"><label>段落頭の一字下げ</label><input type="checkbox" id="optIndent" checked></div>
+    <div class="row"><label>句読点＋閉じ括弧の追い込み</label><input type="checkbox" id="optOikomi" checked></div>
+    <div class="row"><label>常に「。」」を一マスに</label><input type="checkbox" id="optOikomiAlways"></div>
+    <div class="row"><label>句読点のぶら下げ</label><input type="checkbox" id="optBurasage"></div>
+    <div class="row"><label>半角2桁数字の縦中横</label><input type="checkbox" id="optTcy" checked></div>
+    <div class="row"><label>ルビを表示</label><input type="checkbox" id="optRuby" checked></div>
+    <div class="row"><label>組版処理の可視化</label><input type="checkbox" id="optDebug"></div>
+    <p class="hint">「組版処理の可視化」を入れると、追い込み（黄）・ぶら下げ（青）・追い出し（緑）が起きたマスに色が付きます。エンジンが何をしたか一目で分かります。</p>
+
+    <h3>応募用PDF（A4縦）</h3>
+    <div class="row"><label>作品タイトル</label>
+      <input type="text" id="inTitle" placeholder="（無題）" style="width:150px" aria-label="作品タイトル"></div>
+    <p class="hint">梗概（原稿用紙5枚＝2000字以内。ファイル冒頭にタイトルとともに掲載されます）</p>
+    <textarea id="taSynopsis" aria-label="梗概"
+      style="width:100%;min-height:84px;font:inherit;background:#2e2b26;color:var(--text);border:1px solid #5c5749;border-radius:4px;padding:6px;resize:vertical"></textarea>
+    <div class="stat"><span>梗概文字数</span><b id="stSynopsis">0 / 2000</b></div>
+    <div class="row"><label>ノンブル（ページ番号）を印字</label><input type="checkbox" id="optNombre" checked></div>
+    <p class="hint" id="hintNombre">下端中央に通し番号（梗概1ページ目から本文最終ページまで連番）を印字します。位置・書式は固定です。</p>
+    <p class="hint" id="hintGridMatch">用紙はA4縦・余白20mm。字詰め・行数は左の「原稿設定」の値をそのまま使用します（応募規定は40字×30行）。</p>
+    <p class="hint">※ 提出前にファイルサイズが5MB以下であることをご自身でご確認ください（本アプリはファイルサイズを自動判定しません）。</p>
+
+    <h3>Word 書き出し</h3>
+    <div class="row"><label>方式</label>
+      <select id="optDocx">
+        <option value="fixed">組版確定（改行位置を固定）</option>
+        <option value="flow">流し込み（Wordで再組版）</option>
+      </select></div>
+    <p class="hint">「組版確定」は本エンジンが決めた改行位置をそのままWordに固定します。画面と一字一句同じ組版で入稿できます。「流し込み」は段落単位で出力し、Word側で組み直されます（後から加筆する場合はこちら）。用紙はA4縦・余白20mm、文字サイズは字詰めと行数から自動計算します（20×20なら約24pt、40×40なら約12pt）。</p>
+
+    <h3>統計</h3>
+    <div class="stat"><span>本文文字数</span><b id="stChars">0</b></div>
+    <div class="stat"><span>行数</span><b id="stLines">0</b></div>
+    <div class="stat"><span>枚数（現設定）</span><b id="stSheets">0</b></div>
+    <div class="stat"><span>400字詰換算</span><b id="stMai400">0</b></div>
+    <p class="hint" id="hintMaiRange"></p>
+    <div class="stat"><span>段落数</span><b id="stParas">0</b></div>
+    <div class="stat"><span>ルビ箇所</span><b id="stRuby">0</b></div>
+    <div class="stat"><span>選択中の文字数</span><b id="stSel">0</b></div>
+
+    <h3>この行で発動した処理</h3>
+    <div id="stNotes"><span class="hint">—</span></div>
+
+    <h3>入力記法</h3>
+    <p class="hint">
+      ルビ：<code>漢字《かんじ》</code><br>
+      ルビ（範囲指定）：<code>｜彼女《あのひと》</code><br>
+      傍点：<code>《《ここに傍点》》</code><br>
+      改行＝段落。空行も一行として扱われます。
+    </p>
+  </aside>
+
+  <div class="stage" id="stage"><div class="inner" id="inner"></div></div>
+</div>
+
+<div id="subRoot" aria-hidden="true"></div>
+
+<textarea id="ta" aria-label="原稿本文" role="textbox" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+
+<div class="overlay" id="overlay"><div class="modal">
+  <h2>記法と組版ルールについて</h2>
+  <p><b>入力記法（青空文庫記法の部分実装）</b></p>
+  <table>
+    <tr><th>目的</th><th>書き方</th><th>結果</th></tr>
+    <tr><td>ルビ（漢字に自動付与）</td><td><code>羅生門《らしょうもん》</code></td><td>直前の漢字連続に付く</td></tr>
+    <tr><td>ルビ（範囲を明示）</td><td><code>｜彼女《あのひと》</code></td><td>｜から《まで が親文字</td></tr>
+    <tr><td>傍点</td><td><code>《《絶対に》》</code></td><td>右傍に圏点</td></tr>
+    <tr><td>縦中横</td><td><code>25</code>（半角2桁）</td><td>一マスに横並び</td></tr>
+    <tr><td>欧文</td><td><code>Silence</code></td><td>一マスに二字（語は行またぎで分断しない）</td></tr>
+  </table>
+  <p><b>自動で行う組版処理（JIS X 4051）</b></p>
+  <table>
+    <tr><th>処理</th><th>内容</th></tr>
+    <tr><td>行頭禁則</td><td>。、）」』？！ー小書き仮名 等を行頭に置かない</td></tr>
+    <tr><td>行末禁則</td><td>（「『【 等の始め括弧を行末に置かない</td></tr>
+    <tr><td>分離禁止</td><td>―― …… ‥‥ を行またぎで分断しない</td></tr>
+    <tr><td>追い込み</td><td>「。」＋閉じ括弧」を一マスに同居させて解決</td></tr>
+    <tr><td>ぶら下げ</td><td>句読点を版面外へ逃がす（任意）</td></tr>
+    <tr><td>追い出し</td><td>上記で解決しない場合、直前の文字を次行へ送る</td></tr>
+    <tr><td>ルビ分断回避</td><td>ルビ親文字の連続体が行をまたぐ場合、まとめて次行へ送る</td></tr>
+  </table>
+  <p class="hint">これらはすべて規則ベースの決定論的処理です。同じ入力からは常に同じ組版結果が得られます（＝入稿・出力の再現性が保証されます）。</p>
+
+  <h2 style="margin-top:18px">編集操作・ショートカット</h2>
+  <p class="hint">縦書きでは文字が上から下へ、行が右から左へ進みます。矢印キーもこの読み順に合わせています。</p>
+  <table>
+    <tr><th>操作</th><th>動作</th></tr>
+    <tr><td>ドラッグ</td><td>範囲選択</td></tr>
+    <tr><td>ダブルクリック</td><td>単語を選択（漢字・ひらがな・片仮名・英数字の切れ目で判定）</td></tr>
+    <tr><td>トリプルクリック</td><td>段落を選択</td></tr>
+    <tr><td>Shift＋クリック</td><td>現在位置から選択範囲を広げる</td></tr>
+    <tr><td><code>↓</code> / <code>↑</code></td><td>次の文字 / 前の文字へ</td></tr>
+    <tr><td><code>←</code> / <code>→</code></td><td>次の行 / 前の行へ</td></tr>
+    <tr><td>Shift＋矢印</td><td>選択範囲を広げる・狭める</td></tr>
+    <tr><td><code>Home</code> / <code>End</code></td><td>その行の先頭 / 末尾へ</td></tr>
+    <tr><td><code>Ctrl/⌘ + A</code></td><td>すべて選択</td></tr>
+    <tr><td><code>Ctrl/⌘ + C</code> / <code>X</code> / <code>V</code></td><td>コピー / 切り取り / 貼り付け</td></tr>
+    <tr><td><code>Ctrl/⌘ + Z</code> / <code>Shift + Z</code></td><td>取り消し / やり直し</td></tr>
+    <tr><td><code>Tab</code></td><td>全角スペースを挿入</td></tr>
+  </table>
+  <p class="hint">選択中の文字数は左の「統計」に表示されます。</p>
+
+  <p style="text-align:right;margin-bottom:0"><button id="btnClose" aria-label="ヘルプダイアログを閉じる">閉じる</button></p>
+</div></div>
+
+<div class="overlay" id="errOverlay">
+  <div class="modal" role="dialog" aria-labelledby="errTitle">
+    <h2 id="errTitle" style="color:#e74c3c">ライブラリ読み込みエラー</h2>
+    <p>Word (.docx) 書き出しに必要な JavaScript ライブラリ <code>JSZip</code> の読み込みに失敗しました。</p>
+    <p class="hint">
+      <b>考えられる原因:</b><br>
+      ・<code>js/vendor/jszip.min.js</code> が配置場所から見つからない、または壊れている<br>
+      ・ブラウザの拡張機能（スクリプトブロッカー等）がローカルスクリプトの実行を制限している
+    </p>
+    <p class="hint">この状態でも、テキスト (.txt) 書き出しおよび原稿用紙 PDF 印刷はご利用いただけます。</p>
+    <p style="text-align:right;margin-bottom:0">
+      <button id="btnErrClose" aria-label="エラーダイアログを閉じる">閉じる</button>
+    </p>
+  </div>
+</div>
+
+<script type="module">
+"use strict";
+
+/* 組版エンジン本体（文字クラス定義・parseSource・packLine・buildLine・layout・gridInnerHtml 等）は
+   js/genko-engine.js に一本化されている。以前は index.html にも同一ロジックの複製が存在したが
+   （二重管理・T6.1.1のバイト一致検証で維持していた）、分割によりこの複製を廃止した。
+   OPEN_BRACKET は本ファイル内で段落頭の一字下げ判定に使うため、そのまま再利用する。 */
+import * as GenkoEngine from "./js/genko-engine.js";
+const { OPEN_BRACKET } = GenkoEngine;
+
+/* ============================================================
+   1. 設定
+   ============================================================ */
+const opt = {
+  charsPerLine: 20,   // 字詰め
+  linesPerPage: 20,   // 1枚の行数
+  cell: 28, gut: 10,
+  hanshin: true,      // 版心（中央の余白＋魚尾）
+  autoIndent: true,
+  oikomi: true,       // 追い込み（必要時のみ）
+  oikomiAlways: false,// 常に「。」」を一マスへ
+  burasage: false,    // ぶら下げ
+  tcy: true,          // 縦中横
+  showRuby: true,
+  debug: false,
+  docxMode: "fixed"   // "fixed"=組版確定 / "flow"=流し込み
+};
+
+/* ============================================================
+   2. 解析：本文ソース → セル列（段落単位）
+   ============================================================ */
+const EditorState = {
+  columns: [],
+  pages: [],
+  sheets: [],
+  paras: [],
+  rubyRuns: new Map(),
+  rubyCounter: 0,
+  resetRuby() {
+    this.rubyRuns = new Map();
+    this.rubyCounter = 0;
+  }
+};
+
+/** 実装は js/genko-engine.js に一本化されている。ここでは既存の呼び出し規約
+    （グローバルな opt / EditorState.rubyRuns を暗黙に使う）を保つための薄いラッパーのみを置く。 */
+function parseSource(src){
+  const { paras, rubyRuns } = GenkoEngine.parseSource(src, opt);
+  EditorState.rubyRuns = rubyRuns;
+  return paras;
+}
+
+function layout(paras){
+  return GenkoEngine.layout(paras, opt);
+}
+
+/* ============================================================
+   4. 描画
+   ============================================================ */
+const ta = document.getElementById("ta");
+const stage = document.getElementById("stage");
+const inner = document.getElementById("inner");
+/* EditorState singleton handles COLUMNS, PAGES, SHEETS, PARAS, rubyRuns, rubyCounter */
+let gapX = 30;
+
+const esc = GenkoEngine.esc;
+
+/* ---- 版面メトリクス（原稿用紙の寸法） ---- */
+let G = {};
+function hanshinOn(){ return GenkoEngine.hanshinOn(opt); }
+function metrics(){ return GenkoEngine.metrics(opt); }
+/* 列 ci の位置（.pad の右端からの距離） */
+const colRight   = ci => G.gut + ci * G.pitch + (G.gw && ci >= G.half ? G.gw : 0);
+const stripRight = ci => ci * G.pitch + (G.gw && ci >= G.half ? G.gw : 0);
+function xToCol(x){
+  const c = (G.gw && x >= G.half * G.pitch + G.gw) ? (x - G.gw) / G.pitch : x / G.pitch;
+  return Math.max(0, Math.min(opt.linesPerPage - 1, Math.floor(c)));
+}
+
+function relayout(){
+  document.documentElement.style.setProperty("--cell", opt.cell + "px");
+  document.documentElement.style.setProperty("--gut", opt.gut + "px");
+  G = metrics();
+
+  EditorState.paras = parseSource(ta.value);
+  EditorState.columns = layout(EditorState.paras);
+
+  EditorState.pages = [];
+  for (let i = 0; i < EditorState.columns.length; i += opt.linesPerPage)
+    EditorState.pages.push(EditorState.columns.slice(i, i + opt.linesPerPage));
+  if (!EditorState.pages.length) EditorState.pages.push([]);
+
+  inner.innerHTML = "";
+  EditorState.sheets = [];
+  /* シートごと作り直すため、前回描いた選択ハイライトへの参照は破棄する（要素自体は上で消えている） */
+  selRects = new Map();
+  inner.style.width = (EditorState.pages.length * (G.sheetW + gapX) + gapX) + "px";
+
+  const fsHdr = Math.max(9, Math.round(opt.cell * 0.40));
+  const fsFoot = Math.max(8, Math.round(opt.cell * 0.32));
+  const footY = G.mtop + G.frameH + Math.round(opt.cell * 0.35);
+  const spec = opt.charsPerLine + "×" + opt.linesPerPage +
+               "（" + (opt.charsPerLine * opt.linesPerPage) + "字）";
+
+  for (let p = 0; p < EditorState.pages.length; p++){
+    const el = document.createElement("div");
+    el.className = "sheet";
+    el.style.width = G.sheetW + "px";
+    el.style.height = G.sheetH + "px";
+    el.style.right = (gapX + p * (G.sheetW + gapX)) + "px";
+    el.dataset.page = p;
+    el.innerHTML =
+      '<div class="nohdr" style="top:' + Math.round(G.mtop * 0.28) + 'px;font-size:' + fsHdr + 'px">No.<i></i></div>' +
+      '<div class="frame" style="left:' + G.mx + 'px;top:' + G.mtop +
+        'px;width:' + G.frameW + 'px;height:' + G.frameH + 'px"></div>' +
+      '<div class="pad" style="left:' + (G.mx + G.fp) + 'px;top:' + (G.mtop + G.fp) +
+        'px;width:' + G.gridW + 'px;height:' + G.gridH + 'px"></div>' +
+      '<div class="footL" style="left:' + G.mx + 'px;top:' + footY + 'px;font-size:' + fsFoot + 'px">' +
+        (p + 1) + ' / ' + EditorState.pages.length + '</div>' +
+      '<div class="footR" style="right:' + G.mx + 'px;top:' + footY + 'px;font-size:' + fsFoot + 'px">' +
+        spec + '</div>';
+    inner.appendChild(el);
+    EditorState.sheets.push({el, rendered:false});
+  }
+  observeSheets();
+  updateStats();
+  updateCaret(true);
+  updateSelection();
+  updateSelStat();
+}
+
+let io = null;
+function observeSheets(){
+  if (io) io.disconnect();
+  io = new IntersectionObserver(entries => {
+    for (const e of entries){
+      const p = +e.target.dataset.page;
+      if (e.isIntersecting) renderSheet(p);
+    }
+  }, {root: stage, rootMargin: "300px"});
+  EditorState.sheets.forEach(s => io.observe(s.el));
+}
+
+/* cols（列データ）と rubyRuns（ルビ辞書）からマス目の中身（版心・文字・ルビ・傍点）を組み立てる。
+   編集画面の renderSheet と応募用PDFの各シートの両方から呼ばれる共通処理。
+   渡された cols / rubyRuns 以外はすべて現在の opt / G（=現在の cell・字詰め・行数設定）を参照するため、
+   呼び出し側は事前に opt.cell 等と G=metrics() を望みの版面に設定しておくこと。 */
+function gridInnerHtml(cols, rubyRuns){
+  return GenkoEngine.gridInnerHtml(cols, rubyRuns, opt, G);
+}
+
+function renderSheet(p){
+  const s = EditorState.sheets[p]; if (!s || s.rendered) return;
+  s.rendered = true;
+  s.el.querySelector(".pad").innerHTML = gridInnerHtml(EditorState.pages[p] || [], EditorState.rubyRuns);
+  /* .pad の innerHTML を差し替えると、そのページに描いてあった選択ハイライトも消える。
+     IntersectionObserver によって選択中に遅れて描画されるページもあるため、ここで描き直す。 */
+  drawSelectionForPage(p);
+}
+
+/* ============================================================
+   5. キャレット（本文位置 ⇄ マス目座標）
+   ============================================================ */
+function findCaretPos(srcIdx){
+  for (let p = 0; p < EditorState.pages.length; p++){
+    const cols = EditorState.pages[p];
+    for (let ci = 0; ci < cols.length; ci++){
+      const col = cols[ci];
+      let row = 0;
+      for (const slot of col.slots){
+        for (const c of slot.cells){
+          if (!c.virtual && c.src >= srcIdx) return {p, ci, row};
+        }
+        row++;
+      }
+      if (col.srcEnd != null && srcIdx <= col.srcEnd)
+        return {p, ci, row: Math.min(row, opt.charsPerLine)};
+    }
+  }
+  const lastP = EditorState.pages.length - 1, cols = EditorState.pages[lastP] || [];
+  const ci = Math.max(0, cols.length - 1);
+  const rows = cols[ci] ? cols[ci].slots.length : 0;
+  return {p: lastP, ci, row: rows};
+}
+
+/* 選択範囲の両端。キャレットは「動かした側の端」（focus）に表示する。
+   selectionDirection を持たない環境（テストの模擬DOM等）では末尾側を focus とみなす。 */
+function selRange(){
+  const a = ta.selectionStart || 0, b = ta.selectionEnd || 0;
+  return {start: Math.min(a, b), end: Math.max(a, b)};
+}
+function selBackward(){ return ta.selectionDirection === "backward"; }
+function caretIndex(){
+  const r = selRange();
+  if (r.start === r.end) return r.start;
+  return selBackward() ? r.start : r.end;
+}
+function selAnchor(){
+  const r = selRange();
+  if (r.start === r.end) return r.start;
+  return selBackward() ? r.end : r.start;
+}
+function hasSelection(){ const r = selRange(); return r.end > r.start; }
+
+/* 選択範囲を textarea 側へ書き戻し、表示を更新する。
+   from→to の向きを保存することで、Shift+矢印での伸縮方向が Word 等と同じになる。 */
+function setSelection(from, to, scroll){
+  const len = ta.value.length;
+  const a = Math.max(0, Math.min(len, from));
+  const b = Math.max(0, Math.min(len, to));
+  const s = Math.min(a, b), t = Math.max(a, b);
+  if (ta.setSelectionRange){
+    try { ta.setSelectionRange(s, t, b < a ? "backward" : "forward"); }
+    catch(_){ ta.selectionStart = s; ta.selectionEnd = t; }
+  } else { ta.selectionStart = s; ta.selectionEnd = t; }
+  refreshCaretAndSelection(scroll);
+}
+function refreshCaretAndSelection(scroll){
+  updateCaret(scroll);
+  updateSelection();
+  updateSelStat();
+}
+
+/* ---- 選択ハイライトの描画 ---- */
+/* ページ単位で矩形を管理する。列ごとに「連続して選択されている行」を1つの矩形にまとめるため、
+   縦組みでは Word の行単位ハイライトと同じ見え方になる。 */
+let selRects = new Map();
+function clearSelectionForPage(p){
+  const arr = selRects.get(p); if (!arr) return;
+  for (const el of arr) if (el.parentNode) el.parentNode.removeChild(el);
+  selRects.delete(p);
+}
+function clearAllSelectionRects(){
+  for (const p of Array.from(selRects.keys())) clearSelectionForPage(p);
+}
+function slotInRange(slot, start, end){
+  for (const c of slot.cells){
+    if (c.virtual) continue;
+    const s = c.src, e = c.src + c.ch.length;
+    if (s < end && e > start) return true;
+  }
+  return false;
+}
+function pageSrcRange(p){
+  const cols = EditorState.pages[p];
+  if (!cols || !cols.length) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (const col of cols){
+    for (const slot of col.slots)
+      for (const c of slot.cells){
+        if (c.virtual) continue;
+        lo = Math.min(lo, c.src); hi = Math.max(hi, c.src + c.ch.length);
+      }
+    if (col.srcEnd != null) hi = Math.max(hi, col.srcEnd);
+  }
+  return lo === Infinity ? null : {lo, hi};
+}
+function drawSelectionForPage(p){
+  clearSelectionForPage(p);
+  const r = selRange();
+  if (r.start === r.end) return;
+  const cols = EditorState.pages[p];
+  const sheet = EditorState.sheets[p];
+  if (!cols || !sheet || !sheet.rendered) return;
+  const pad = sheet.el.querySelector(".pad");
+  if (!pad || !pad.appendChild) return;
+  const els = [];
+  const push = (ci, r0, r1) => {
+    const el = document.createElement("div");
+    el.className = "selrect";
+    el.style.right = colRight(ci) + "px";
+    el.style.top = (r0 * opt.cell) + "px";
+    el.style.width = opt.cell + "px";
+    el.style.height = ((r1 - r0 + 1) * opt.cell) + "px";
+    pad.appendChild(el);
+    els.push(el);
+  };
+  for (let ci = 0; ci < cols.length; ci++){
+    const col = cols[ci];
+    let run = -1;
+    for (let row = 0; row < col.slots.length; row++){
+      const hit = slotInRange(col.slots[row], r.start, r.end);
+      if (hit && run < 0) run = row;
+      else if (!hit && run >= 0){ push(ci, run, row - 1); run = -1; }
+    }
+    if (run >= 0) push(ci, run, col.slots.length - 1);
+  }
+  if (els.length) selRects.set(p, els);
+}
+function updateSelection(){
+  clearAllSelectionRects();
+  const r = selRange();
+  if (r.start === r.end) return;
+  for (let p = 0; p < EditorState.pages.length; p++){
+    const range = pageSrcRange(p);
+    if (!range || range.lo >= r.end || range.hi <= r.start) continue;
+    renderSheet(p);          /* renderSheet 側から drawSelectionForPage が呼ばれる */
+    drawSelectionForPage(p); /* 既に描画済みのページはここで描く（冪等） */
+  }
+}
+function updateSelStat(){
+  const el = document.getElementById("stSel");
+  if (!el) return;
+  const r = selRange();
+  const n = r.end - r.start;
+  el.textContent = n ? n.toLocaleString() : "0";
+}
+
+let caretEl = null;
+function updateCaret(scroll){
+  const pos = findCaretPos(caretIndex());
+  renderSheet(pos.p);
+  if (caretEl && caretEl.parentNode) caretEl.parentNode.removeChild(caretEl);
+  caretEl = document.createElement("div");
+  caretEl.className = hasSelection() ? "caret hassel" : "caret";
+  caretEl.style.right = colRight(pos.ci) + "px";
+  caretEl.style.top = (pos.row * opt.cell) + "px";
+  caretEl.style.width = opt.cell + "px";
+  const sheet = EditorState.sheets[pos.p];
+  if (!sheet) return;
+  sheet.el.querySelector(".pad").appendChild(caretEl);
+
+  const rect = caretEl.getBoundingClientRect();
+  ta.style.left = rect.left + "px";
+  ta.style.top = rect.top + "px";
+
+  const col = (EditorState.pages[pos.p] || [])[pos.ci];
+  const nb = document.getElementById("stNotes");
+  nb.innerHTML = (col && col.notes && col.notes.length)
+    ? col.notes.map(n => '<span class="badge">' + n + '</span>').join("")
+    : '<span class="hint">—</span>';
+
+  if (scroll !== false){
+    const sr = stage.getBoundingClientRect();
+    if (rect.left < sr.left + 40) stage.scrollLeft -= (sr.left + 40 - rect.left);
+    else if (rect.right > sr.right - 40) stage.scrollLeft += (rect.right - sr.right + 40);
+  }
+}
+
+/* ============================================================
+   5-2. 選択操作（マウス）
+   ============================================================ */
+
+/* 列 col の row 行目に対応する本文インデックス。行数を超える場合は列の末尾を返す。 */
+function srcInColumn(col, row){
+  if (!col) return null;
+  if (row < col.slots.length){
+    const cells = col.slots[row].cells;
+    return cells.length ? cells[0].src : null;
+  }
+  if (col.srcEnd != null) return col.srcEnd;
+  if (col.slots.length){
+    const ls = col.slots[col.slots.length - 1];
+    const lc = ls.cells[ls.cells.length - 1];
+    return lc.src + lc.ch.length;
+  }
+  return null;
+}
+
+/* ポインタ座標 →（ページ・列・行・マス内の縦位置）。
+   ドラッグ中はシートの外に出ることがあるため、直下にシートが無ければ最も近いシートを使う。 */
+function posFromPoint(clientX, clientY){
+  let sheetEl = null;
+  if (typeof document.elementFromPoint === "function"){
+    const hit = document.elementFromPoint(clientX, clientY);
+    if (hit && hit.closest) sheetEl = hit.closest(".sheet");
+  }
+  if (!sheetEl){
+    let bestD = Infinity;
+    for (const s of EditorState.sheets){
+      const r = s.el.getBoundingClientRect();
+      const dx = clientX < r.left ? r.left - clientX : (clientX > r.right ? clientX - r.right : 0);
+      const dy = clientY < r.top ? r.top - clientY : (clientY > r.bottom ? clientY - r.bottom : 0);
+      const d = dx * dx + dy * dy;
+      if (d < bestD){ bestD = d; sheetEl = s.el; }
+    }
+  }
+  if (!sheetEl) return null;
+  const padEl = sheetEl.querySelector(".pad");
+  if (!padEl) return null;
+  const pad = padEl.getBoundingClientRect();
+  const x = pad.right - clientX, y = clientY - pad.top;
+  const rowF = y / opt.cell;
+  return {
+    p: +sheetEl.dataset.page,
+    ci: xToCol(x),
+    row: Math.max(0, Math.min(opt.charsPerLine, Math.floor(rowF))),
+    frac: rowF - Math.floor(rowF)
+  };
+}
+
+/* pos → 本文インデックス。
+   affinity=true のときはマスの下半分を指していれば「その文字の直後」を返す。
+   縦組みでは文字が上から下へ進むため、これによりドラッグで最後の1文字まで自然に選べる。 */
+function srcFromPos(pos, affinity){
+  if (!pos) return null;
+  const col = (EditorState.pages[pos.p] || [])[pos.ci];
+  if (!col) return ta.value.length;
+  if (affinity && pos.row < col.slots.length && pos.frac >= 0.5){
+    const cells = col.slots[pos.row].cells.filter(c => !c.virtual);
+    if (cells.length){
+      const lc = cells[cells.length - 1];
+      return lc.src + lc.ch.length;
+    }
+  }
+  const idx = srcInColumn(col, pos.row);
+  return idx == null ? ta.value.length : idx;
+}
+
+/* 単語の区切り判定。形態素解析は行わず、文字種（漢字／ひらがな／片仮名／英数字）の
+   切り替わりを境界とみなす規則ベースの実装。長音符「ー」は直前の仮名に属するものとして扱う。 */
+function charClass(ch){
+  if (!ch) return "";
+  if (ch === "ー" || ch === "ｰ") return "kanaExt";
+  if (/\s/.test(ch)) return "space";
+  if (/[0-9A-Za-zＡ-Ｚａ-ｚ０-９]/.test(ch)) return "latin";
+  if (/[぀-ゟ]/.test(ch)) return "hira";
+  if (/[゠-ヿㇰ-ㇿｦ-ﾟ]/.test(ch)) return "kata";
+  if (/[一-鿿㐀-䶿々]/.test(ch)) return "kanji";
+  return "other";
+}
+function sameWordClass(a, b){
+  if (a === b) return true;
+  const kana = c => c === "hira" || c === "kata" || c === "kanaExt";
+  if (a === "kanaExt" || b === "kanaExt") return kana(a) && kana(b);
+  return false;
+}
+function wordRangeAt(text, idx){
+  if (!text.length) return {start: 0, end: 0};
+  let i = Math.max(0, Math.min(text.length - 1, idx));
+  if (idx >= text.length) i = text.length - 1;
+  if (text[i] === "\n") return {start: i, end: i};
+  const cls = charClass(text[i]);
+  if (cls === "other" || cls === "space") return {start: i, end: i + 1};
+  let s = i, e = i + 1;
+  while (s > 0 && text[s - 1] !== "\n" && sameWordClass(charClass(text[s - 1]), cls)) s--;
+  while (e < text.length && text[e] !== "\n" && sameWordClass(charClass(text[e]), cls)) e++;
+  return {start: s, end: e};
+}
+function paragraphRangeAt(text, idx){
+  const i = Math.max(0, Math.min(text.length, idx));
+  const s = text.lastIndexOf("\n", Math.max(0, i - 1)) + 1;
+  let e = text.indexOf("\n", i);
+  if (e < 0) e = text.length;
+  return {start: s, end: e};
+}
+
+let dragAnchor = null, dragging = false;
+
+stage.addEventListener("mousedown", e => {
+  if (e.button != null && e.button !== 0) return;
+  const pos = posFromPoint(e.clientX, e.clientY);
+  const idx = srcFromPos(pos, true);
+  ta.focus();
+  if (idx == null){ e.preventDefault(); return; }
+
+  const clicks = e.detail || 1;
+  if (clicks === 2){
+    const w = wordRangeAt(ta.value, srcFromPos(pos, false));
+    dragAnchor = w.start;
+    setSelection(w.start, w.end, false);
+    e.preventDefault();
+    return;
+  }
+  if (clicks >= 3){
+    const pr = paragraphRangeAt(ta.value, srcFromPos(pos, false));
+    dragAnchor = pr.start;
+    setSelection(pr.start, pr.end, false);
+    e.preventDefault();
+    return;
+  }
+
+  if (e.shiftKey){
+    /* Shift+クリック：既存のアンカーを保ったまま範囲を伸ばす */
+    const anchor = dragAnchor != null ? dragAnchor : selAnchor();
+    dragAnchor = anchor;
+    setSelection(anchor, idx, false);
+  } else {
+    dragAnchor = idx;
+    setSelection(idx, idx, false);
+  }
+  dragging = true;
+  e.preventDefault();
+});
+
+window.addEventListener("mousemove", e => {
+  if (!dragging || dragAnchor == null) return;
+  const idx = srcFromPos(posFromPoint(e.clientX, e.clientY), true);
+  if (idx == null) return;
+  setSelection(dragAnchor, idx, false);
+});
+window.addEventListener("mouseup", () => { dragging = false; });
+
+/* ============================================================
+   6. 統計
+   ============================================================ */
+function updateStats(){
+  const raw = ta.value;
+  let body = 0, rubyN = 0;
+  for (const p of EditorState.paras)
+    for (const c of p.cells){ if (!c.virtual) body += c.ch.length; }
+  rubyN = EditorState.rubyRuns.size;
+  const per = opt.charsPerLine * opt.linesPerPage;
+  document.getElementById("stChars").textContent = body.toLocaleString();
+  document.getElementById("stLines").textContent = EditorState.columns.length.toLocaleString();
+  document.getElementById("stSheets").textContent = EditorState.pages.length.toLocaleString();
+  const mai400 = Math.ceil(body / 400);
+  document.getElementById("stMai400").textContent = mai400.toLocaleString();
+  document.getElementById("stParas").textContent = EditorState.paras.length.toLocaleString();
+  document.getElementById("stRuby").textContent = rubyN.toLocaleString();
+  updateGridMatchHint();
+
+  /* REQ-P0-05: 400字詰換算 100〜800枚の目安からの逸脱を警告（あくまで注意喚起。書き出しは止めない） */
+  const hintMai = document.getElementById("hintMaiRange");
+  if (hintMai){
+    if (body === 0){
+      hintMai.textContent = "";
+    } else if (mai400 < 100){
+      hintMai.textContent = "※ 応募規定の目安（100〜800枚）に対し、分量が少ない可能性があります。";
+      hintMai.style.color = "#e0a030";
+    } else if (mai400 > 800){
+      hintMai.textContent = "※ 応募規定の目安（100〜800枚）を超えている可能性があります。";
+      hintMai.style.color = "#e0a030";
+    } else {
+      hintMai.textContent = "応募規定の目安（100〜800枚）の範囲内です。";
+      hintMai.style.color = "";
+    }
+  }
+}
+
+/* REQ-P0-02: 現在の原稿設定（字詰め・行数）がコンテスト規定の40×30と異なる場合に注意喚起する。
+   応募用PDFは常に「原稿設定」の現在値をそのまま使う（他の応募先にも使える汎用エディタとして、
+   40×30を強制はしない）ため、規定と違う設定のまま書き出してしまう事故を防ぐ目的で表示のみ変える。 */
+function updateGridMatchHint(){
+  const hint = document.getElementById("hintGridMatch");
+  if (!hint) return;
+  const matches = opt.charsPerLine === 40 && opt.linesPerPage === 30;
+  if (matches){
+    hint.textContent = "用紙はA4縦・余白20mm。現在の原稿設定（40字×30行）は応募規定と一致しています。";
+    hint.style.color = "";
+  } else {
+    hint.textContent = "※ 現在の原稿設定は" + opt.charsPerLine + "字×" + opt.linesPerPage +
+      "行です。応募用PDFはこの設定のまま出力されます。応募規定（40字×30行）に合わせるには左の「原稿設定」を変更してください。";
+    hint.style.color = "#e0a030";
+  }
+}
+
+/* 梗概の文字数カウント（REQ-P0-04：原稿用紙5枚＝2000字換算の目安を超えたら警告） */
+function updateSynopsisStats(){
+  const el = document.getElementById("taSynopsis");
+  const st = document.getElementById("stSynopsis");
+  if (!el || !st) return;
+  const n = el.value.length;
+  st.textContent = n.toLocaleString() + " / 2000";
+  st.style.color = n > 2000 ? "#e0654a" : "";
+}
+
+/* ============================================================
+   7. 入力ハンドリング（IME 対応・自動保存）
+   ============================================================ */
+const DRAFT_KEY = "genkou-draft";
+let saveTimer = null;
+
+const TITLE_KEY = "genkou-draft-title";
+const SYNOPSIS_KEY = "genkou-draft-synopsis";
+
+function saveDraft() {
+  try {
+    localStorage.setItem(DRAFT_KEY, ta.value);
+    localStorage.setItem(TITLE_KEY, document.getElementById("inTitle").value);
+    localStorage.setItem(SYNOPSIS_KEY, document.getElementById("taSynopsis").value);
+  } catch (e) {
+    console.warn("Failed to save draft to localStorage:", e);
+  }
+}
+
+function scheduleSave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveDraft, 1000);
+}
+
+document.getElementById("taSynopsis").addEventListener("input", () => {
+  updateSynopsisStats();
+  scheduleSave();
+});
+document.getElementById("inTitle").addEventListener("input", scheduleSave);
+
+let composing = false, raf = null;
+function scheduleRelayout(){
+  if (raf) cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => { raf = null; relayout(); });
+}
+ta.addEventListener("input", () => {
+  scheduleRelayout();
+  scheduleSave();
+});
+ta.addEventListener("compositionstart", () => composing = true);
+ta.addEventListener("compositionend", () => { composing = false; scheduleRelayout(); });
+["keyup","click","select","focus"].forEach(ev =>
+  ta.addEventListener(ev, () => { if (!composing) refreshCaretAndSelection(); }));
+
+/* 文字の挿入。textarea の value を直接書き換えるとブラウザの undo 履歴が壊れるため、
+   まず execCommand("insertText") を試し、使えない環境でだけ従来どおり value を書き換える。 */
+function insertText(t){
+  let ok = false;
+  try { ok = !!(document.execCommand && document.execCommand("insertText", false, t)); }
+  catch(_){ ok = false; }
+  if (!ok){
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    ta.value = ta.value.slice(0, s) + t + ta.value.slice(e);
+    ta.selectionStart = ta.selectionEnd = s + t.length;
+  }
+  scheduleRelayout();
+  scheduleSave();
+}
+
+/* 縦書きの読み順に合わせたキャレット移動先を返す。該当しないキーなら null。
+   縦組みでは文字が上から下へ進み、行は右から左へ進むため、
+   ↓＝次の文字／↑＝前の文字／←＝次の行／→＝前の行 とする。 */
+function navTarget(e){
+  const cur = caretIndex();
+  const len = ta.value.length;
+  const colOf = idx => {
+    const pos = findCaretPos(idx);
+    return {g: pos.p * opt.linesPerPage + pos.ci, row: pos.row};
+  };
+  switch (e.key){
+    case "ArrowDown": return Math.min(len, cur + 1);
+    case "ArrowUp":   return Math.max(0, cur - 1);
+    case "ArrowLeft":
+    case "ArrowRight": {
+      const d = e.key === "ArrowLeft" ? 1 : -1;
+      const c = colOf(cur);
+      const g = c.g + d;
+      if (g < 0) return 0;
+      if (g >= EditorState.columns.length) return len;
+      const idx = srcInColumn(EditorState.columns[g], c.row);
+      return idx == null ? cur : idx;
+    }
+    case "Home": {
+      const c = colOf(cur);
+      const idx = srcInColumn(EditorState.columns[c.g], 0);
+      return idx == null ? cur : idx;
+    }
+    case "End": {
+      const c = colOf(cur);
+      const col = EditorState.columns[c.g];
+      if (!col) return cur;
+      const idx = srcInColumn(col, col.slots.length);
+      return idx == null ? cur : idx;
+    }
+    default: return null;
+  }
+}
+
+ta.addEventListener("keydown", e => {
+  const mod = e.metaKey || e.ctrlKey;
+
+  if (mod && (e.key === "a" || e.key === "A")){
+    e.preventDefault();
+    dragAnchor = 0;
+    setSelection(0, ta.value.length, false);
+    return;
+  }
+
+  if (e.key === "Tab"){
+    e.preventDefault();
+    insertText("　");
+    return;
+  }
+
+  /* 修飾キー併用時（Cmd+←で行頭へ等）は textarea 標準の挙動に任せる */
+  if (composing || mod || e.altKey) return;
+
+  const target = navTarget(e);
+  if (target == null) return;
+  e.preventDefault();
+  if (e.shiftKey){
+    const anchor = dragAnchor != null && hasSelection() ? dragAnchor : selAnchor();
+    dragAnchor = anchor;
+    setSelection(anchor, target, true);
+  } else {
+    dragAnchor = target;
+    setSelection(target, target, true);
+  }
+});
+
+/* 貼り付け・切り取りは textarea 標準の動作に任せ、input イベント経由で再組版される。
+   ここでは組版結果に追随してキャレットと選択表示を更新するだけ。 */
+["cut","paste"].forEach(ev =>
+  ta.addEventListener(ev, () => setTimeout(() => refreshCaretAndSelection(true), 0)));
+document.addEventListener("mousedown", e => {
+  if (!e.target.closest(".side") && !e.target.closest(".topbar") && !e.target.closest(".modal"))
+    setTimeout(() => ta.focus(), 0);
+});
+
+/* ============================================================
+   8. 設定 UI
+   ============================================================ */
+function bind(id, key, kind){
+  const el = document.getElementById(id);
+  if (kind === "check"){ el.checked = opt[key]; el.addEventListener("change", () => { opt[key] = el.checked; relayout(); }); }
+  else { el.value = String(opt[key]); el.addEventListener("change", () => { opt[key] = +el.value; relayout(); }); }
+}
+bind("optChars","charsPerLine"); bind("optLines","linesPerPage"); bind("optZoom","cell");
+bind("optHanshin","hanshin","check");
+bind("optIndent","autoIndent","check"); bind("optOikomi","oikomi","check");
+bind("optOikomiAlways","oikomiAlways","check"); bind("optBurasage","burasage","check");
+bind("optTcy","tcy","check"); bind("optRuby","showRuby","check"); bind("optDebug","debug","check");
+document.getElementById("optZoom").addEventListener("change", e => {
+  opt.gut = Math.round(+e.target.value * 0.36); relayout();
+});
+(() => { const el = document.getElementById("optDocx");
+  el.value = opt.docxMode; el.addEventListener("change", () => opt.docxMode = el.value); })();
+
+document.getElementById("btnHelp").onclick = () => document.getElementById("overlay").classList.add("on");
+document.getElementById("btnClose").onclick = () => document.getElementById("overlay").classList.remove("on");
+document.getElementById("overlay").onclick = e => { if (e.target.id === "overlay") e.currentTarget.classList.remove("on"); };
+
+const btnErrClose = document.getElementById("btnErrClose");
+if (btnErrClose) {
+  btnErrClose.onclick = () => document.getElementById("errOverlay").classList.remove("on");
+}
+const errOverlay = document.getElementById("errOverlay");
+if (errOverlay) {
+  errOverlay.onclick = e => { if (e.target.id === "errOverlay") e.currentTarget.classList.remove("on"); };
+}
+
+/* ============================================================
+   9. 書き出し
+   ============================================================ */
+function download(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* --- .txt（青空文庫記法を保持。段落頭の自動一字下げを反映） --- */
+document.getElementById("btnTxt").onclick = () => {
+  let out = ta.value.split("\n").map(line => {
+    if (!opt.autoIndent || !line.length) return line;
+    const f = line[0];
+    if (f === "　" || OPEN_BRACKET.has(f)) return line;
+    return "　" + line;
+  }).join("\r\n");
+  download(new Blob([out], {type:"text/plain;charset=utf-8"}), "原稿.txt");
+};
+
+/* --- 原稿用紙PDF（ブラウザの印刷 → PDF保存） --- */
+let isPrinting = false;
+window.isPrinting = false;
+document.getElementById("btnPdf").onclick = () => {
+  if (isPrinting) return;
+  isPrinting = true;
+  window.isPrinting = true;
+  /* A4横（余白8mm）にちょうど収まる寸法へ一時的に組み替えてから印刷する。
+     ブラウザは 96px = 1inch で印刷するため、px を実寸に対応させられる。 */
+  const save = {cell: opt.cell, gut: opt.gut};
+  const avail = (297 - 16) / 25.4 * 96;                       // A4横の印刷可能幅(px)
+  const availH = (210 - 16) / 25.4 * 96;                      // 同 高さ(px)
+  const unitW = opt.linesPerPage * 1.34 + (hanshinOn() ? 1.5 : 0) + 1.1 + 2.2;
+  const unitH = opt.charsPerLine + 1.1 + 1.8 + 1.4;
+  opt.cell = Math.max(12, Math.floor(Math.min(avail / unitW, availH / unitH)));
+  opt.gut = Math.round(opt.cell * 0.34);
+  relayout();
+  EditorState.sheets.forEach((_, p) => renderSheet(p));                   // 全ページを実体化
+  let isRestored = false;
+  const restore = () => {
+    if (isRestored) return;
+    isRestored = true;
+    opt.cell = save.cell; opt.gut = save.gut; relayout();
+    window.removeEventListener("afterprint", restore);
+    isPrinting = false;
+    window.isPrinting = false;
+  };
+  window.addEventListener("afterprint", restore);
+  setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 150);
+};
+
+/* --- 応募用PDF（A4縦・余白20mm・ノンブル付き。梗概＋本文を1ファイルに結合して印刷） --- */
+const subRoot = document.getElementById("subRoot");
+/* innerHTML="" だけでなく子要素も明示的に外す（appendChild で積んだ実ノードを確実に破棄するため） */
+function clearChildren(el){
+  el.innerHTML = "";
+  while (el.children && el.children.length) el.removeChild(el.children[el.children.length - 1]);
+}
+
+/* テキストを本文と同じ決定論的エンジン（parseSource → layout）で組版し、ページ単位に分割する。
+   parseSource は呼ぶたびに EditorState.rubyRuns / rubyCounter をリセットして作り直す副作用があるため、
+   結果と同時にそのスナップショットを返す（後続の parseSource 呼び出しで上書きされても影響を受けない）。 */
+function buildSubmissionSection(text){
+  const paras = parseSource(text);
+  const cols  = layout(paras);
+  const rubyRuns = new Map(EditorState.rubyRuns);
+  const pages = [];
+  for (let i = 0; i < cols.length; i += opt.linesPerPage)
+    pages.push(cols.slice(i, i + opt.linesPerPage));
+  if (!pages.length) pages.push([]);
+  return {pages, rubyRuns};
+}
+
+/* 応募用PDFの1枚（.sheet）を組み立てる。見た目の骨格（罫・マス目）は編集画面と共通の
+   gridInnerHtml() を使い、応募用PDF固有の要素（タイトル・「梗概」ラベル・ノンブル）のみをここで足す。 */
+function buildSubmissionSheetEl(cols, rubyRuns, pageNum, opts){
+  const el = document.createElement("div");
+  el.className = "sheet";
+  el.style.width = G.sheetW + "px";
+  el.style.height = G.sheetH + "px";
+
+  let h =
+    '<div class="frame" style="left:' + G.mx + 'px;top:' + G.mtop +
+      'px;width:' + G.frameW + 'px;height:' + G.frameH + 'px"></div>' +
+    '<div class="pad" style="left:' + (G.mx + G.fp) + 'px;top:' + (G.mtop + G.fp) +
+      'px;width:' + G.gridW + 'px;height:' + G.gridH + 'px">' +
+      gridInnerHtml(cols, rubyRuns) + '</div>';
+
+  /* タイトル・ラベルの縦位置は「タイトル行の実高さ（行送り1.15倍として CSS 側と揃える）＋1px」を
+     起点にラベルを積む方式にする。G.mtop の独立比率で決め打ちすると、字詰め・行数の組み合わせによって
+     セルが小さくなった際に両者が重なる（または罫線にかかる）ことがあったため、常にタイトルの下に
+     ラベルが来るよう相対計算に変更した。40×40（最密設定）でも罫線の外に収まることを手計算で確認済み。 */
+  if (opts.titleText != null){
+    const fsT = Math.max(9, Math.round(opt.cell * 0.40));
+    const titleTop = 0;
+    h += '<div class="subtitle" style="top:' + titleTop + 'px;font-size:' + fsT + 'px">' +
+         esc(opts.titleText) + '</div>';
+    if (opts.label){
+      const fsL = Math.max(7, Math.round(opt.cell * 0.28));
+      const labelTop = titleTop + Math.round(fsT * 1.15) + 1;
+      h += '<div class="sublabel" style="top:' + labelTop + 'px;font-size:' + fsL + 'px">' +
+           esc(opts.label) + '</div>';
+    }
+  }
+  if (opts.nombre){
+    const fsN = Math.max(9, Math.round(opt.cell * 0.36));
+    const nomY = G.mtop + G.frameH + Math.round(opt.cell * 0.42);
+    h += '<div class="nombre" style="top:' + nomY + 'px;font-size:' + fsN + 'px">' + pageNum + '</div>';
+  }
+
+  el.innerHTML = h;
+  return el;
+}
+
+/* 応募用PDF専用の @page 規則を書き出し直前にだけ差し込む／取り除く。
+   既存の原稿用紙PDF（A4横・8mm）の @page はスタイルシートに静的に書かれたまま変更しない。
+   後から追加した <style> の @page は同じ詳細度の規則より後勝ちになるため、
+   この <style> が存在する間だけ A4縦・20mm が有効になる。 */
+let subPageStyleEl = null;
+function setSubPageStyle(on){
+  if (on){
+    if (!subPageStyleEl){
+      subPageStyleEl = document.createElement("style");
+      subPageStyleEl.id = "subPageStyle";
+      subPageStyleEl.textContent = "@page{size:A4 portrait;margin:20mm}";
+      document.head.appendChild(subPageStyleEl);
+    }
+  } else if (subPageStyleEl){
+    subPageStyleEl.remove();
+    subPageStyleEl = null;
+  }
+}
+
+let isPrintingSub = false;
+window.isPrintingSub = false;
+document.getElementById("btnSubPdf").onclick = () => {
+  if (isPrintingSub) return;
+  isPrintingSub = true;
+  window.isPrintingSub = true;
+
+  const save = {cell: opt.cell, gut: opt.gut};
+  const nombreOn = document.getElementById("optNombre").checked;
+  const titleRaw = document.getElementById("inTitle").value.trim();
+  const titleText = titleRaw.length ? titleRaw : "（無題）";
+  const synopsisText = document.getElementById("taSynopsis").value;
+
+  /* A4縦・余白20mmにちょうど収まる cell を逆算する。式は原稿用紙PDF（印刷）と同じ考え方で、
+     metrics() の sheetW=cell*unitW / sheetH=cell*unitH という関係を A4縦の可搬領域に当てはめる。 */
+  const availW = (210 - 40) / 25.4 * 96;
+  const availH = (297 - 40) / 25.4 * 96;
+  const unitW = opt.linesPerPage * 1.34 + (hanshinOn() ? 1.5 : 0) + 1.1 + 2.2;
+  const unitH = opt.charsPerLine + 1.1 + 1.8 + 1.4;
+  opt.cell = Math.max(12, Math.floor(Math.min(availW / unitW, availH / unitH)));
+  opt.gut = Math.round(opt.cell * 0.34);
+  document.documentElement.style.setProperty("--cell", opt.cell + "px");
+  document.documentElement.style.setProperty("--gut", opt.gut + "px");
+  G = metrics();
+
+  /* 梗概 → 本文 の順で組版する。本文を最後に解析するため、
+     EditorState.rubyRuns / rubyCounter は最終的に本文由来の状態になり、
+     下の restore() 内の relayout() で通常の編集状態に正しく復元される。 */
+  const synSec  = buildSubmissionSection(synopsisText);
+  const bodySec = buildSubmissionSection(ta.value);
+
+  clearChildren(subRoot);
+  let pageNum = 0;
+  synSec.pages.forEach((cols, i) => {
+    pageNum++;
+    subRoot.appendChild(buildSubmissionSheetEl(cols, synSec.rubyRuns, pageNum,
+      {nombre: nombreOn, titleText: i === 0 ? titleText : null, label: i === 0 ? "梗概" : null}));
+  });
+  bodySec.pages.forEach((cols, i) => {
+    pageNum++;
+    subRoot.appendChild(buildSubmissionSheetEl(cols, bodySec.rubyRuns, pageNum, {nombre: nombreOn}));
+  });
+
+  document.body.classList.add("submitting");
+  setSubPageStyle(true);
+
+  let isRestored = false;
+  const restore = () => {
+    if (isRestored) return;
+    isRestored = true;
+    document.body.classList.remove("submitting");
+    setSubPageStyle(false);
+    clearChildren(subRoot);
+    opt.cell = save.cell; opt.gut = save.gut;
+    relayout();
+    window.removeEventListener("afterprint", restore);
+    isPrintingSub = false;
+    window.isPrintingSub = false;
+  };
+  window.addEventListener("afterprint", restore);
+  setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 150);
+};
+
+/* --- .docx（縦書き・ルビ・傍点・縦中横つき OOXML） --- */
+function xesc(s){
+  return s.replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&apos;"}[m]));
+}
+const FONT = '<w:rFonts w:ascii="Yu Mincho" w:hAnsi="Yu Mincho" w:eastAsia="游明朝" w:cs="Yu Mincho"/>';
+
+/* 版面計算：A4縦・余白20mm に「字詰め×行数」のマス目がぴったり収まるよう
+   文字サイズ（＝字送り＝行送り）を逆算する。20×20 なら約24pt、40×40 なら約12pt。 */
+function gridMetrics(){
+  const pgW = 11906, pgH = 16838, mrg = 1134;          // twip（A4縦／余白20mm）
+  const availW = pgW - mrg * 2, availH = pgH - mrg * 2;
+  // 縦組み：横方向＝行数、縦方向＝字詰め
+  const pitch = Math.floor(Math.min(availW / opt.linesPerPage, availH / opt.charsPerLine));
+  const sz = Math.max(12, Math.round(pitch / 10));      // half-point
+  const textW = pitch * opt.linesPerPage, textH = pitch * opt.charsPerLine;
+  return {
+    pgW, pgH, pitch, sz,
+    mL: Math.max(567, Math.round((pgW - textW) / 2)),
+    mT: Math.max(567, Math.round((pgH - textH) / 2))
+  };
+}
+let M = gridMetrics();
+const szXml = () => '<w:sz w:val="' + M.sz + '"/><w:szCs w:val="' + M.sz + '"/>';
+
+function runXml(text, o){
+  o = o || {};
+  let rPr = FONT + szXml();
+  if (o.bouten) rPr += '<w:em w:val="dot"/>';
+  if (o.tcy) rPr += '<w:eastAsianLayout w:id="' + (o.id || 1) + '" w:vert="1" w:vertCompress="1"/>';
+  if (o.combine) rPr += '<w:eastAsianLayout w:id="' + (o.id || 1) + '" w:combine="1" w:combineBrackets="none"/>';
+  rPr += '<w:lang w:eastAsia="ja-JP"/>';
+  return '<w:r><w:rPr>' + rPr + '</w:rPr><w:t xml:space="preserve">' + xesc(text) + '</w:t></w:r>';
+}
+function rubyXml(base, rt){
+  /* ルビが親文字より横に張り出すと Word が親文字の字送りを広げてマス目が崩れる。
+     ルビ幅が必ず親文字幅以下に収まるサイズを算出し、均等割り付け1（端の余白なし）で組む。 */
+  const fit = Math.floor(M.sz * base.length * 0.96 / Math.max(1, rt.length));
+  const hps = Math.max(8, Math.min(Math.round(M.sz / 2), fit));
+  const rPr = FONT + szXml() + '<w:lang w:eastAsia="ja-JP"/>';
+  const rtPr = FONT + '<w:sz w:val="' + hps + '"/><w:lang w:eastAsia="ja-JP"/>';
+  return '<w:r><w:ruby>' +
+    '<w:rubyPr><w:rubyAlign w:val="distributeLetter"/><w:hps w:val="' + hps + '"/>' +
+    '<w:hpsRaise w:val="' + Math.round(M.sz * 0.9) + '"/><w:hpsBaseText w:val="' + M.sz + '"/>' +
+    '<w:lid w:val="ja-JP"/></w:rubyPr>' +
+    '<w:rt><w:r><w:rPr>' + rtPr + '</w:rPr><w:t xml:space="preserve">' + xesc(rt) + '</w:t></w:r></w:rt>' +
+    '<w:rubyBase><w:r><w:rPr>' + rPr + '</w:rPr><w:t xml:space="preserve">' + xesc(base) + '</w:t></w:r></w:rubyBase>' +
+    '</w:ruby></w:r>';
+}
+
+let idc = 1;
+/* セル列 → ラン列（ルビ／傍点／縦中横をまとめる） */
+function cellsToRuns(cells){
+  let runs = "", buf = "", bufOpt = null;
+  const flush = () => { if (buf){ runs += runXml(buf, bufOpt || {}); buf = ""; bufOpt = null; } };
+  let i = 0;
+  while (i < cells.length){
+    const c = cells[i];
+    if (c.rubyId != null && EditorState.rubyRuns.get(c.rubyId)){
+      flush();
+      let j = i, base = "";
+      while (j < cells.length && cells[j].rubyId === c.rubyId){ base += cells[j].ch; j++; }
+      runs += rubyXml(base, EditorState.rubyRuns.get(c.rubyId).text);
+      i = j; continue;
+    }
+    const sig = (c.bouten ? "b" : "") + (c.tcy ? "t" : "");
+    const cur = bufOpt ? (bufOpt.bouten ? "b" : "") + (bufOpt.tcy ? "t" : "") : "";
+    if (buf && sig !== cur) flush();
+    if (!buf) bufOpt = {bouten:c.bouten, tcy:c.tcy, id:idc++};
+    buf += c.ch;
+    if (c.tcy) flush();          // 縦中横は単独ランにする
+    i++;
+  }
+  flush();
+  return runs;
+}
+
+function pPrXml(){
+  return '<w:pPr><w:snapToGrid/><w:kinsoku/>' +
+    '<w:overflowPunct w:val="' + (opt.burasage ? "1" : "0") + '"/>' +
+    '<w:spacing w:before="0" w:after="0" w:line="' + M.pitch + '" w:lineRule="exact"/>' +
+    '<w:rPr>' + FONT + szXml() + '</w:rPr></w:pPr>';
+}
+
+function buildDocumentXml(){
+  M = gridMetrics(); idc = 1;
+  let body = "";
+
+  if (opt.docxMode === "fixed"){
+    /* 組版確定モード：本エンジンが決めた行を、そのまま1段落＝1行として固定出力。
+       Word 側で行が組み直されないため、画面のプレビューと改行位置が完全一致する。 */
+    for (const col of EditorState.columns){
+      let runs = "", buf = [];
+      /* ルビ連続体を跨いで検出するため、マスをまたいで連続するセルはまとめて渡す */
+      const flushBuf = () => { if (buf.length){ runs += cellsToRuns(buf); buf = []; } };
+      for (const slot of col.slots){
+        if (slot.merged && slot.cells.length === 2){
+          flushBuf();
+          runs += runXml(slot.cells.map(c => c.ch).join(""), {combine:true, id: idc++});
+        } else {
+          buf.push(...slot.cells);
+        }
+      }
+      if (col.hang) buf.push(col.hang);
+      flushBuf();
+      body += '<w:p>' + pPrXml() + runs + '</w:p>';
+    }
+  } else {
+    /* 流し込みモード：段落単位で出力。Word 側の禁則で組み直される（後編集向き）。 */
+    for (const p of EditorState.paras)
+      body += '<w:p>' + pPrXml() + cellsToRuns(p.cells) + '</w:p>';
+  }
+
+  const sect = '<w:sectPr>' +
+    '<w:pgSz w:w="' + M.pgW + '" w:h="' + M.pgH + '"/>' +
+    '<w:pgMar w:top="' + M.mT + '" w:right="' + M.mL + '" w:bottom="' + M.mT + '" w:left="' + M.mL +
+    '" w:header="851" w:footer="992" w:gutter="0"/>' +
+    '<w:textDirection w:val="tbRl"/>' +
+    '<w:docGrid w:type="linesAndChars" w:linePitch="' + M.pitch + '" w:charSpace="0"/>' +
+    '</w:sectPr>';
+
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:body>' + body + sect + '</w:body></w:document>';
+}
+
+const CONTENT_TYPES =
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+'<Default Extension="xml" ContentType="application/xml"/>' +
+'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+'<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+'<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>' +
+'</Types>';
+
+const ROOT_RELS =
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+'</Relationships>';
+
+const DOC_RELS =
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
+'</Relationships>';
+
+const stylesXml = () =>
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+'<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+'<w:docDefaults><w:rPrDefault><w:rPr>' + FONT + szXml() +
+'<w:lang w:val="en-US" w:eastAsia="ja-JP" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>' +
+'<w:pPrDefault><w:pPr><w:snapToGrid/><w:kinsoku/>' +
+'<w:overflowPunct w:val="' + (opt.burasage ? "1" : "0") + '"/>' +
+'<w:autoSpaceDE/><w:autoSpaceDN/>' +
+'<w:spacing w:after="0" w:line="240" w:lineRule="auto"/>' +
+'</w:pPr></w:pPrDefault></w:docDefaults>' +
+'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>' +
+'<w:qFormat/></w:style></w:styles>';
+
+const SETTINGS =
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+'<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+'<w:zoom w:percent="100"/><w:defaultTabStop w:val="840"/>' +
+'<w:characterSpacingControl w:val="compressPunctuation"/>' +
+'<w:compat><w:compatSetting w:name="compatibilityMode" ' +
+'w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat>' +
+'<w:themeFontLang w:val="en-US" w:eastAsia="ja-JP"/>' +
+'</w:settings>';
+
+document.getElementById("btnDocx").onclick = async () => {
+  if (typeof JSZip === "undefined") {
+    const errOverlay = document.getElementById("errOverlay");
+    if (errOverlay) {
+      errOverlay.classList.add("on");
+    } else {
+      alert("【エラー】JSZip ライブラリの読み込みに失敗しました。\nネットワーク接続を確認するか、.txt書き出し・PDF印刷機能をご利用ください。");
+    }
+    return;
+  }
+  const zip = new JSZip();
+  const docXml = buildDocumentXml();          // ここで版面メトリクス M が確定する
+  zip.file("[Content_Types].xml", CONTENT_TYPES);
+  zip.folder("_rels").file(".rels", ROOT_RELS);
+  const w = zip.folder("word");
+  w.file("document.xml", docXml);
+  w.file("styles.xml", stylesXml());
+  w.file("settings.xml", SETTINGS);
+  w.folder("_rels").file("document.xml.rels", DOC_RELS);
+  const blob = await zip.generateAsync({type:"blob", compression:"DEFLATE"});
+  download(blob, "原稿.docx");
+};
+
+/* ============================================================
+   10. 初期テキスト（localStorage 復元または芥川龍之介『羅生門』冒頭）
+   ============================================================ */
+const savedDraft = localStorage.getItem(DRAFT_KEY);
+if (savedDraft !== null) {
+  ta.value = savedDraft;
+} else {
+  ta.value =
+"ある日の暮方の事である。一人の下人《げにん》が、羅生門《らしょうもん》の下で雨やみを待っていた。\n" +
+"広い門の下には、この男のほかに誰もいない。ただ、所々丹塗《にぬり》の剥《は》げた、大きな円柱《まるばしら》に、蟋蟀《きりぎりす》が一匹とまっている。\n" +
+"「ここで、この雨がやむまで待とう。」\n" +
+"下人はそう思って、《《ぼんやり》》と門の下に立ちつくしていた。羅生門が、朱雀大路《すざくおおじ》にある以上は、この男のほかにも、雨やみをする市女笠《いちめがさ》や揉烏帽子《もみえぼし》が、もう二三人はありそうなものである。それが、この男のほかには誰もいない。\n" +
+"何故かと云うと、この25年、京都には、地震とか辻風《つじかぜ》とか火事とか饑饉《ききん》とかいう災《わざわい》がつづいて起った。そこで洛中《らくちゅう》のさびれ方は一通りではない――旧記によると、仏像や仏具を打砕いて、その丹《に》がついたり、金銀の箔《はく》がついたりした木を、路ばたにつみ重ねて、薪《たきぎ》の料《しろ》に売っていたと云う事である……。\n" +
+"「――｜彼女《あのひと》は、どこへ行ったのだろう。」\n" +
+"洛中がその始末であるから、羅生門の修理などは、元より誰も捨てて顧る者がなかった。";
+}
+document.getElementById("inTitle").value = localStorage.getItem(TITLE_KEY) || "";
+document.getElementById("taSynopsis").value = localStorage.getItem(SYNOPSIS_KEY) || "";
+updateSynopsisStats();
+
+relayout();
+setTimeout(() => { stage.scrollLeft = stage.scrollWidth; ta.focus(); ta.selectionStart = ta.selectionEnd = 0; refreshCaretAndSelection(); }, 60);
+</script>
+</body>
+</html>

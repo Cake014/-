@@ -1,0 +1,34 @@
+name: Keep Supabase project awake
+
+# Supabase's free plan pauses a project automatically after 7 days with no
+# database request. This workflow sends one harmless read-only request every
+# 3 days so a low-traffic site never hits that pause. It costs nothing
+# (GitHub Actions free tier) and touches no application code.
+#
+# Setup: add two repository secrets (Settings → Secrets and variables →
+# Actions) named SUPABASE_URL and SUPABASE_ANON_KEY, using the same values
+# you put in js/genko-config.js. Until those secrets exist, this workflow
+# simply skips its run instead of failing.
+
+on:
+  schedule:
+    - cron: "0 3 */3 * *" # every 3 days at 03:00 UTC
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST endpoint
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "SUPABASE_URL / SUPABASE_ANON_KEY secrets are not set yet — skipping (see SETUP.md)."
+            exit 0
+          fi
+          curl -sS -o /dev/null -w "HTTP %{http_code}\n" \
+            "${SUPABASE_URL}/rest/v1/works?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}"

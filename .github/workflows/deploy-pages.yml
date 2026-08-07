@@ -1,0 +1,115 @@
+name: Deploy site to GitHub Pages
+
+# v3/ を唯一の正としてサイトを公開する。
+#
+# 背景（2026-08-03）:
+#   以前はリポジトリのルートに index.html / genkou.css / genko-engine.js … を
+#   すべて平置きしていたが、HTML 側は css/genkou.css・js/genko-engine.js という
+#   サブディレクトリ込みのパスを参照しているため、公開サイト上で CSS と JS が
+#   すべて 404 になっていた。index.html は <script type="module"> で
+#   ./js/genko-engine.js を import するので、この 404 によりエディタの
+#   スクリプトが一切起動せず「開くが何も動かない」状態になっていた。
+#
+#   この構成では v3/ をそのままサイトルートへ写すため、開発中のディレクトリ構成と
+#   公開されるパスが常に一致する。ルートへの手動コピー（＝二重管理）は不要。
+#
+# 有効化の手順（リポジトリ管理者が一度だけ行う）:
+#   Settings → Pages → Build and deployment → Source を
+#   「GitHub Actions」に変更する。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 公開処理の同時実行を防ぐ。実行中のデプロイは中断しない（中断すると
+# サイトが中途半端な状態で残りうるため）。
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+
+      - name: Node.js を用意
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # 壊れた状態を公開しないための関門。テストが落ちたらデプロイまで進まない。
+      - name: E2Eテスト（v3）
+        run: node --test tests/e2e_runner_v3.js
+
+      - name: 公開用ディレクトリを組み立てる
+        run: |
+          set -eux
+          rm -rf _site
+          mkdir -p _site
+
+          # v3 の中身をサイトルートへ。css/ js/ の階層をそのまま維持することが要点。
+          cp -R v3/. _site/
+
+          # クローラー・広告関連はサイトルート直下に無いと機能しない
+          cp seo/ads.txt seo/robots.txt seo/sitemap.xml _site/
+
+          # 独自ドメイン（genkou.studio）の維持
+          if [ -f CNAME ]; then cp CNAME _site/; fi
+
+          # GitHub Pages 既定の Jekyll 処理を無効化する
+          touch _site/.nojekyll
+
+          # DB スキーマは配信不要
+          rm -rf _site/supabase
+
+          # macOS が作る不要ファイルを公開物に混ぜない
+          find _site -name '.DS_Store' -delete
+
+      # 組み立て結果を検証する。HTML が参照するパスと実配置がずれていたら
+      # ここで落として、404 だらけのサイトを公開してしまう事故を防ぐ。
+      - name: 配置結果を検証
+        run: |
+          set -eu
+          missing=0
+          for f in \
+            index.html submit.html works.html work.html \
+            css/genkou.css css/genko-reader.css \
+            js/genko-engine.js js/genko-config.js js/genko-backend.js \
+            js/genko-ads.js js/genko-analytics.js js/vendor/jszip.min.js \
+            ads.txt robots.txt sitemap.xml .nojekyll
+          do
+            if [ ! -f "_site/$f" ]; then
+              echo "::error::_site/$f が存在しません"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+          echo "配置検証OK"
+          find _site -type f | sort
+
+      - name: Pages の設定を読み込む
+        uses: actions/configure-pages@v5
+
+      - name: 成果物をアップロード
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: GitHub Pages へ公開
+        id: deployment
+        uses: actions/deploy-pages@v4

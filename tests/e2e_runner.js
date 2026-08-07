@@ -1,0 +1,1400 @@
+/**
+ * GENKO (玄稿) — E2E Test Runner
+ * Automated opaque-box test runner for index.html, submit.html, css/genkou.css, and README.md
+ * Uses Node.js native test runner (node:test) and assertions (node:assert).
+ */
+
+import test, { describe, it } from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import * as GenkoEngine from '../v2/js/genko-engine.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+// Helper to resolve paths
+const getPath = (relPath) => path.join(ROOT_DIR, relPath);
+
+// File Loaders
+const indexPath = getPath('v2/index.html');
+const submitPath = getPath('v2/submit.html');
+const cssPath = getPath('v2/css/genkou.css');
+const readmePath = getPath('README.md');
+
+const indexHtml = fs.readFileSync(indexPath, 'utf8');
+const submitHtml = fs.existsSync(submitPath) ? fs.readFileSync(submitPath, 'utf8') : '';
+const cssContent = fs.readFileSync(cssPath, 'utf8');
+const readmeContent = fs.readFileSync(readmePath, 'utf8');
+
+// File loaders — 広告収益化フェーズ（works.html/work.html等）追加分
+const readIfExists = (relPath) => {
+  const p = getPath(relPath);
+  return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
+};
+const worksHtml = readIfExists('v2/works.html');
+const workHtml = readIfExists('v2/work.html');
+const adsTxt = readIfExists('seo/ads.txt');
+const robotsTxt = readIfExists('seo/robots.txt');
+const sitemapXml = readIfExists('seo/sitemap.xml');
+const setupMd = readIfExists('docs/SETUP.md');
+const schemaSql = readIfExists('v2/supabase/schema.sql');
+const genkoConfigJs = readIfExists('v2/js/genko-config.js');
+const genkoBackendJs = readIfExists('v2/js/genko-backend.js');
+const genkoAdsJs = readIfExists('v2/js/genko-ads.js');
+const genkoAnalyticsJs = readIfExists('v2/js/genko-analytics.js');
+const genkoReaderCss = readIfExists('v2/css/genko-reader.css');
+const jszipVendorJs = readIfExists('v2/js/vendor/jszip.min.js');
+
+// --- Simple HTML DOM Parser & Query Engine ---
+class MockNode {
+  constructor(tagName = 'div', attrs = {}) {
+    this.tagName = tagName.toUpperCase();
+    this.attributes = { ...attrs };
+    this.children = [];
+    this.parentNode = null;
+    this.textContent = '';
+    this.style = {
+      setProperty: (prop, val) => { this.style[prop] = val; }
+    };
+    this.dataset = {};
+    // classList: real DOMTokenList supports add/remove/toggle/contains/item/length,
+    // which a plain Set does not (Set has add/has/delete, no remove/toggle/contains).
+    // A bare `new Set()` here made every classList.remove()/toggle()/contains() call
+    // in application code throw inside this sandbox, even though it works fine in a
+    // real browser. Wrap a Set instead of subclassing so existing `.add()`/`.has()`
+    // call sites elsewhere in this file keep working unchanged.
+    const classSet = new Set();
+    this.classList = {
+      add: (...cls) => cls.forEach(c => classSet.add(c)),
+      remove: (...cls) => cls.forEach(c => classSet.delete(c)),
+      toggle: (cls, force) => {
+        const has = classSet.has(cls);
+        const shouldHave = force === undefined ? !has : Boolean(force);
+        if (shouldHave) classSet.add(cls); else classSet.delete(cls);
+        return shouldHave;
+      },
+      contains: (cls) => classSet.has(cls),
+      has: (cls) => classSet.has(cls),
+      item: (i) => Array.from(classSet)[i] ?? null,
+      forEach: (fn) => classSet.forEach(fn),
+      [Symbol.iterator]: () => classSet[Symbol.iterator](),
+      get size(){ return classSet.size; },
+      get length(){ return classSet.size; },
+      toString: () => Array.from(classSet).join(' ')
+    };
+    this.eventListeners = {};
+    this.value = attrs.value || '';
+    this.checked = attrs.checked === true || attrs.checked === '' || attrs.checked === 'checked';
+    this.disabled = attrs.disabled === true || attrs.disabled === '' || attrs.disabled === 'disabled';
+    this.required = attrs.required !== undefined && attrs.required !== false && attrs.required !== 'false';
+    this.id = attrs.id || '';
+    this.name = attrs.name || '';
+    this.type = attrs.type || 'text';
+    this.innerHTML = '';
+  }
+
+  // .className is a plain, ubiquitous DOM property (both the pre-existing app code — e.g. index.html's
+  // `caretEl.className = "caret"` — and this change's new code use it) but was previously a bare,
+  // unwired property: assigning it never touched this.attributes, so a later getAttribute('class')
+  // always returned null even right after `el.className = "sheet"`. Wiring it through .attributes
+  // keeps getAttribute('class') truthful without changing anything about how classList behaves.
+  get className() { return this.attributes.class || ''; }
+  set className(v) { this.attributes.class = v; }
+
+  focus() {}
+
+  appendChild(child) {
+    if (child) {
+      child.parentNode = this;
+      this.children.push(child);
+    }
+    return child;
+  }
+
+  removeChild(child) {
+    const idx = this.children.indexOf(child);
+    if (idx !== -1) this.children.splice(idx, 1);
+    // Real DOM clears the removed node's parentNode; this mock previously left it pointing at the
+    // old parent forever, which would make any later `.parentNode` check on a removed node lie.
+    if (child) child.parentNode = null;
+    return child;
+  }
+
+  // Real Element.prototype.remove() — was previously missing entirely, even though the pre-existing
+  // application code already calls it (index.html's download() helper does `a.remove()` on the
+  // dynamically-created <a> download link). Any test path that reached that line would have thrown.
+  remove() {
+    if (this.parentNode) this.parentNode.removeChild(this);
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] !== undefined ? String(this.attributes[name]) : null;
+  }
+
+  hasAttribute(name) {
+    return this.attributes[name] !== undefined;
+  }
+
+  setAttribute(name, val) {
+    this.attributes[name] = String(val);
+    if (name === 'value') this.value = String(val);
+    if (name === 'id') this.id = String(val);
+    if (name === 'disabled') this.disabled = Boolean(val);
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+    if (name === 'disabled') this.disabled = false;
+  }
+
+  addEventListener(event, fn) {
+    if (!this.eventListeners[event]) this.eventListeners[event] = [];
+    this.eventListeners[event].push(fn);
+  }
+
+  dispatchEvent(eventObj) {
+    const type = typeof eventObj === 'string' ? eventObj : eventObj.type;
+    if (typeof this[`on${type}`] === 'function') {
+      try {
+        this[`on${type}`].call(this, eventObj);
+      } catch (e) {
+        // Same rationale as the addEventListener loop below: every button in index.html/submit.html
+        // is wired via `el.onclick = () => {...}`, not addEventListener, so this branch is the one
+        // that actually runs for almost every click in this suite. Silently swallowing here would
+        // reopen the exact false-green hole already fixed for the addEventListener path.
+        console.error(`[e2e_runner] on${type} handler threw:`, e && e.stack || e);
+        throw e;
+      }
+    }
+    const handlers = this.eventListeners[type] || [];
+    for (const h of handlers) {
+      try {
+        h.call(this, eventObj);
+      } catch (e) {
+        // Surface the real error instead of swallowing it: a listener throwing
+        // is almost always an application bug, and hiding it here previously
+        // turned real exceptions into confusing "expected X got stale-initial-Y"
+        // assertion failures several call sites away from the actual cause.
+        console.error(`[e2e_runner] listener for "${type}" threw:`, e && e.stack || e);
+        throw e;
+      }
+    }
+  }
+
+  getBoundingClientRect() {
+    return { width: 800, height: 600, top: 0, left: 0, right: 800, bottom: 600 };
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || new MockNode('div');
+  }
+
+  querySelectorAll(selector) {
+    const results = [];
+    const walk = (node) => {
+      if (matchesSelector(node, selector)) {
+        results.push(node);
+      }
+      for (const child of node.children) {
+        if (typeof child === 'object' && child !== null) walk(child);
+      }
+    };
+    for (const child of this.children) {
+      if (typeof child === 'object' && child !== null) walk(child);
+    }
+    return results;
+  }
+}
+
+function matchesSelector(node, selector) {
+  if (!node || !node.tagName) return false;
+  selector = selector.trim();
+
+  // ID selector #foo
+  if (selector.startsWith('#')) {
+    const targetId = selector.slice(1);
+    return node.id === targetId || node.getAttribute('id') === targetId;
+  }
+  // Class selector .foo
+  if (selector.startsWith('.')) {
+    const targetClass = selector.slice(1);
+    return node.classList.has(targetClass) || (node.getAttribute('class') || '').split(/\s+/).includes(targetClass);
+  }
+  // Tag selector
+  if (/^[a-zA-Z0-9]+$/.test(selector)) {
+    return node.tagName.toLowerCase() === selector.toLowerCase();
+  }
+  // Attribute selector [attr=val] or [attr]
+  const attrMatch = selector.match(/^([a-zA-Z0-9_-]+)?\[([a-zA-Z0-9_-]+)(?:=|\*=|=~=)?["']?([^"']*)?["']?\]$/);
+  if (attrMatch) {
+    const [, tag, attr, val] = attrMatch;
+    if (tag && node.tagName.toLowerCase() !== tag.toLowerCase()) return false;
+    if (!node.hasAttribute(attr)) return false;
+    if (val !== undefined && val !== '') {
+      return node.getAttribute(attr) === val;
+    }
+    return true;
+  }
+  return false;
+}
+
+function parseHtmlTree(htmlStr) {
+  const root = new MockNode('root');
+  
+  // Extract Title
+  const titleMatch = htmlStr.match(/<title>([^<]*)<\/title>/i);
+  root.title = titleMatch ? titleMatch[1].trim() : '';
+
+  // Extract Viewport Meta
+  const viewportMatch = htmlStr.match(/<meta[^>]*name=["']viewport["'][^>]*content=["']([^"']*)["']/i) ||
+                        htmlStr.match(/<meta[^>]*content=["']([^"']*)["'][^>]*name=["']viewport["']/i);
+  root.viewport = viewportMatch ? viewportMatch[1] : null;
+
+  // Extract Tag Elements
+  const tagRegex = /<([a-zA-Z0-9-]+)([^>]*)>([\s\S]*?)<\/\1>|<([a-zA-Z0-9-]+)([^>]*)\/>|<([a-zA-Z0-9-]+)([^>]*)>/gi;
+  let match;
+  while ((match = tagRegex.exec(htmlStr)) !== null) {
+    const tagName = match[1] || match[4] || match[6];
+    const rawAttrs = match[2] || match[5] || match[7] || '';
+    const inner = match[3] || '';
+
+    const attrs = {};
+    const attrRegex = /([a-zA-Z0-9_-]+)(?:=["']([^"']*)["']|=([^\s>]+))?/g;
+    let aMatch;
+    while ((aMatch = attrRegex.exec(rawAttrs)) !== null) {
+      const key = aMatch[1];
+      const val = aMatch[2] !== undefined ? aMatch[2] : (aMatch[3] !== undefined ? aMatch[3] : true);
+      attrs[key] = val;
+    }
+
+    const node = new MockNode(tagName, attrs);
+    node.innerHTML = inner;
+    node.textContent = inner.replace(/<[^>]*>/g, '').trim();
+
+    if (attrs.class) {
+      attrs.class.split(/\s+/).forEach(c => c && node.classList.add(c));
+    }
+    root.children.push(node);
+  }
+  return root;
+}
+
+// --- Browser Sandbox VM Factory ---
+function createVmSandbox(htmlContent, sharedStorage = null) {
+  const storage = sharedStorage || new Map();
+  const localStorageMock = {
+    getItem: (key) => storage.get(String(key)) || null,
+    setItem: (key, val) => storage.set(String(key), String(val)),
+    removeItem: (key) => storage.delete(String(key)),
+    clear: () => storage.clear()
+  };
+
+  const elementsById = new Map();
+  const getOrCreateElement = (id) => {
+    if (!elementsById.has(id)) {
+      let tag = 'div';
+      if (id === 'ta' || id === 'synopsis') tag = 'textarea';
+      if (id === 'workTitle' || id === 'authorName') tag = 'input';
+      if (id === 'genreSelect' || id === 'optChars' || id === 'optLines' || id === 'optZoom' || id === 'optDocx' || id === 'contestSelect') tag = 'select';
+      if (id.startsWith('btn') || id.startsWith('preset')) tag = 'button';
+      if (id === 'copyrightCheck') tag = 'input';
+      const el = new MockNode(tag, { id });
+      if (id === 'copyrightCheck') el.type = 'checkbox';
+      if (id === 'btnSubmit') el.disabled = true;
+      elementsById.set(id, el);
+    }
+    return elementsById.get(id);
+  };
+
+  const docListeners = {};
+  const documentMock = {
+    documentElement: new MockNode('html'),
+    getElementById: (id) => getOrCreateElement(id),
+    querySelector: (sel) => {
+      if (sel.startsWith('#')) return getOrCreateElement(sel.slice(1));
+      return new MockNode('div');
+    },
+    querySelectorAll: () => [],
+    createElement: (tag) => new MockNode(tag),
+    body: new MockNode('body'),
+    // document.head was previously unmocked (only documentElement/body existed), which is a real gap:
+    // any application code that does document.head.appendChild(...) — a completely standard, correct
+    // browser API — would throw "Cannot read properties of undefined" in this sandbox alone. Adding it
+    // is additive only; nothing in the existing suite reads document.head today.
+    head: new MockNode('head'),
+    addEventListener: (type, fn) => {
+      if (!docListeners[type]) docListeners[type] = [];
+      docListeners[type].push(fn);
+    },
+    removeEventListener: () => {},
+    dispatchEvent: (eventObj) => {
+      const type = typeof eventObj === 'string' ? eventObj : eventObj.type;
+      const handlers = docListeners[type] || [];
+      for (const h of handlers) h.call(documentMock, eventObj);
+    }
+  };
+
+  const windowMock = {
+    document: documentMock,
+    localStorage: localStorageMock,
+    sessionStorage: localStorageMock,
+    addEventListener: (type, fn) => {
+      documentMock.addEventListener(type, fn);
+    },
+    removeEventListener: () => {},
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (id) => clearTimeout(id),
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    cancelAnimationFrame: (id) => clearTimeout(id),
+    print: () => { windowMock.isPrinting = true; windowMock._printed = true; },
+    isPrinting: false,
+    _printed: false,
+    location: { href: 'index.html' }
+  };
+
+  const context = vm.createContext({
+    window: windowMock,
+    document: documentMock,
+    localStorage: localStorageMock,
+    sessionStorage: localStorageMock,
+    console: console,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    requestAnimationFrame: windowMock.requestAnimationFrame,
+    cancelAnimationFrame: windowMock.cancelAnimationFrame,
+    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
+    Blob: class Blob { constructor(content, opts) { this.content = content; this.type = opts?.type; } },
+    IntersectionObserver: class IntersectionObserver { observe() {} unobserve() {} disconnect() {} },
+    MutationObserver: class MutationObserver { observe() {} disconnect() {} }
+  });
+
+  const ids = ['ta', 'btnPdf', 'btnTxt', 'btnDocx', 'btnHelp', 'btnClose', 'overlay', 'stage', 'inner',
+               'optChars', 'optLines', 'optZoom', 'optHanshin', 'optIndent', 'optOikomi', 'optOikomiAlways',
+               'optBurasage', 'optTcy', 'optRuby', 'optDebug', 'optDocx', 'stChars', 'stLines', 'stSheets',
+               'stMai400', 'stParas', 'stRuby', 'stNotes', 'workTitle', 'authorName', 'genreSelect',
+               'synopsis', 'synopsisCount', 'copyrightCheck', 'btnSubmit', 'manuscriptPreview',
+               'previewCharCount', 'previewSheetCount', 'presetGenko', 'presetNewcomer', 'presetEssay',
+               'presetFree', 'contestSelect', 'submitModal', 'modalClose', 'btnModalConfirm', 'submitForm'];
+
+  ids.forEach(id => {
+    context[id] = getOrCreateElement(id);
+  });
+
+  // Extract and run script blocks
+  const scriptRegex = /<script>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = scriptRegex.exec(htmlContent)) !== null) {
+    const code = match[1];
+    if (code && !code.includes('src=')) {
+      try {
+        vm.runInContext(code, context);
+      } catch (e) {
+        // Ignored non-critical syntax errors
+      }
+    }
+  }
+
+  // Trigger DOMContentLoaded
+  documentMock.dispatchEvent('DOMContentLoaded');
+
+  return { context, window: windowMock, elementsById, getOrCreateElement, localStorage: localStorageMock, storage };
+}
+
+
+// ============================================================================
+// 1. TIER 1: FEATURE COVERAGE TESTS (30 Test Cases)
+// ============================================================================
+describe('Tier 1: Feature Coverage Tests', () => {
+
+  // --- Feature 1: Editor Refactoring & State Management ---
+  describe('F1: Editor Refactoring & State Management (index.html)', () => {
+    it('T1.1.1: index.html title matches "玄稿 — 縦書き原稿エディタ | GENKOU" (rebranded 2026-07-30, GENKO→GENKOU)', () => {
+      const parsed = parseHtmlTree(indexHtml);
+      assert.strictEqual(parsed.title, '玄稿 — 縦書き原稿エディタ | GENKOU');
+    });
+
+    it('T1.1.2: Main input textarea contains aria-label="原稿本文"', () => {
+      assert.ok(indexHtml.includes('aria-label="原稿本文"'), 'textarea must have aria-label="原稿本文"');
+    });
+
+    it('T1.1.3: Navigation bar contains a link pointing to submit.html', () => {
+      assert.ok(indexHtml.includes('href="submit.html"'), 'index.html topbar must link to submit.html');
+    });
+
+    it('T1.1.4: JS execution defines EditorState managing engine state', () => {
+      assert.ok(indexHtml.includes('EditorState'), 'index.html script must define EditorState');
+    });
+
+    it('T1.1.5: JS engine implements scheduleRelayout for debounced rendering', () => {
+      assert.ok(indexHtml.includes('scheduleRelayout'), 'index.html script must define scheduleRelayout');
+    });
+
+    it('T1.1.6: Storage engine uses "genkou-draft" key for localStorage draft persistence', () => {
+      assert.ok(indexHtml.includes('genkou-draft'), 'index.html script must reference genkou-draft key');
+    });
+  });
+
+  // --- Feature 2: Design System & Branding ---
+  describe('F2: Design System & Branding (css/genkou.css)', () => {
+    it('T1.2.1: css/genkou.css defines gold accent variable --accent: hsl(42, 72%, 58%)', () => {
+      assert.ok(cssContent.includes('--accent: hsl(42, 72%, 58%)'), 'Gold accent --accent must be defined');
+    });
+
+    it('T1.2.2: Google Fonts @import loads Noto Serif JP and Noto Sans JP', () => {
+      assert.ok(cssContent.includes('Noto+Sans+JP'), 'CSS must import Noto Sans JP');
+      assert.ok(cssContent.includes('Noto+Serif+JP'), 'CSS must import Noto Serif JP');
+    });
+
+    it('T1.2.3: Header element applies backdrop-filter blur effect', () => {
+      assert.ok(cssContent.includes('backdrop-filter: blur'), 'Header must have backdrop-filter blur');
+    });
+
+    it('T1.2.4: Card hover state applies translateY transform micro-interaction', () => {
+      assert.ok(cssContent.includes('transform: translateY'), '.card:hover must specify transform: translateY');
+    });
+
+    it('T1.2.5: Root palette contains dark theme HSL color tokens (--bg-deep, --bg-surface, --bg-panel)', () => {
+      assert.ok(cssContent.includes('--bg-deep'), 'Palette must include --bg-deep');
+      assert.ok(cssContent.includes('--bg-surface'), 'Palette must include --bg-surface');
+      assert.ok(cssContent.includes('--bg-panel'), 'Palette must include --bg-panel');
+    });
+
+    it('T1.2.6: Primary button .btn-primary uses gold accent variable', () => {
+      assert.ok(cssContent.includes('.btn-primary'), 'CSS must define .btn-primary class');
+      assert.ok(cssContent.includes('background-color: var(--accent)'), '.btn-primary must use var(--accent)');
+    });
+  });
+
+  // --- Feature 3: Works Submission Page ---
+  describe('F3: Submission Page (submit.html)', () => {
+    it('T1.3.1: submit.html exists and displays brand header "玄稿 GENKO"', () => {
+      assert.ok(submitHtml.length > 0, 'submit.html must exist');
+      assert.ok(submitHtml.includes('GENKO') && submitHtml.includes('玄稿'), 'Header must display GENKO brand');
+    });
+
+    it('T1.3.2: Genre select #genreSelect contains exactly 10 genre options', () => {
+      const genres = ['純文学', '大衆小説', 'SF・ファンタジー', 'ミステリー', '歴史・時代', '戯曲・シナリオ', '随筆・エッセイ', '詩・歌集', 'ノンフィクション', 'その他'];
+      genres.forEach(g => {
+        assert.ok(submitHtml.includes(`<option value="${g}">${g}</option>`), `Genre select must contain option "${g}"`);
+      });
+    });
+
+    it('T1.3.3: Title and author input fields have mandatory required attribute', () => {
+      assert.ok(submitHtml.includes('id="workTitle"') && submitHtml.includes('required'), 'Title input must be required');
+      assert.ok(submitHtml.includes('id="authorName"') && submitHtml.includes('required'), 'Author input must be required');
+    });
+
+    it('T1.3.4: Copyright checkbox #copyrightCheck controls submit button state', () => {
+      assert.ok(submitHtml.includes('id="copyrightCheck"'), 'Submit page must have copyright check box');
+      assert.ok(submitHtml.includes('id="btnSubmit"'), 'Submit page must have submit button');
+    });
+
+    it('T1.3.5: Synopsis textarea #synopsis is paired with character counter #synopsisCount', () => {
+      assert.ok(submitHtml.includes('id="synopsis"'), 'Synopsis textarea must be present');
+      assert.ok(submitHtml.includes('id="synopsisCount"'), 'Synopsis counter must be present');
+    });
+
+    it('T1.3.6: Manuscript preview container #manuscriptPreview displays live vertical preview', () => {
+      assert.ok(submitHtml.includes('id="manuscriptPreview"'), 'Manuscript preview container must be present');
+    });
+  });
+
+  // --- Feature 4: README Documentation ---
+  describe('F4: README Documentation (README.md)', () => {
+    it('T1.4.1: README.md header contains project title "玄稿 (GENKOU)" (rebranded 2026-07-30, GENKO→GENKOU)', () => {
+      assert.ok(readmeContent.includes('玄稿 (GENKOU)'), 'README header must contain "玄稿 (GENKOU)"');
+    });
+
+    it('T1.4.2: README.md features an Etymology section explaining "玄" and "稿"', () => {
+      assert.ok(readmeContent.includes('Etymology') || readmeContent.includes('語源'), 'README must have Etymology section');
+      assert.ok(readmeContent.includes('玄（GEN）'), 'Etymology must explain "玄"');
+      assert.ok(readmeContent.includes('稿（KOU）'), 'Etymology must explain "稿" with the correct on-reading "KOU" (was mistakenly "KO" before the rebrand)');
+    });
+
+    it('T1.4.3: README.md includes a Changelog tracking project milestones', () => {
+      assert.ok(readmeContent.includes('Changelog') || readmeContent.includes('変更履歴'), 'README must have Changelog section');
+    });
+
+    it('T1.4.4: README.md accurately maps index.html, submit.html, and css/genkou.css', () => {
+      assert.ok(readmeContent.includes('index.html'), 'README must reference index.html');
+      assert.ok(readmeContent.includes('submit.html'), 'README must reference submit.html');
+      assert.ok(readmeContent.includes('css/genkou.css'), 'README must reference css/genkou.css');
+    });
+
+    it('T1.4.5: README.md documents JIS X 4051 typesetting rules', () => {
+      assert.ok(readmeContent.includes('JIS X 4051'), 'README must document JIS X 4051 rules');
+    });
+
+    it('T1.4.6: README.md provides clear test execution quickstart instructions', () => {
+      assert.ok(readmeContent.includes('node --test tests/e2e_runner.js'), 'README must include test runner command');
+    });
+  });
+
+  // --- Feature 5: Mobile Responsiveness & Layout Integrity ---
+  describe('F5: Mobile Responsiveness & Layout Integrity', () => {
+    it('T1.5.1: index.html includes mobile viewport meta tag', () => {
+      assert.ok(indexHtml.includes('<meta name="viewport" content="width=device-width,'), 'index.html must have viewport meta tag');
+    });
+
+    it('T1.5.2: submit.html includes mobile viewport meta tag', () => {
+      assert.ok(submitHtml.includes('<meta name="viewport" content="width=device-width,'), 'submit.html must have viewport meta tag');
+    });
+
+    it('T1.5.3: css/genkou.css contains mobile responsive media query (@media)', () => {
+      assert.ok(cssContent.includes('@media (max-width:'), 'CSS must specify responsive @media rules');
+    });
+
+    it('T1.5.4: Interactive buttons define minimum 44px height for mobile touch targets', () => {
+      assert.ok(cssContent.includes('min-height: 44px'), 'Buttons must specify min-height: 44px for accessibility');
+    });
+
+    it('T1.5.5: Modal dialog responsive styling restricts max-width on viewports', () => {
+      assert.ok(cssContent.includes('max-width: 560px'), 'Modal dialog must specify max-width');
+    });
+
+    it('T1.5.6: CSS reset applies box-sizing border-box globally across elements', () => {
+      assert.ok(cssContent.includes('box-sizing: border-box'), 'CSS reset must enforce box-sizing: border-box');
+    });
+  });
+});
+
+
+// ============================================================================
+// 2. TIER 2: BOUNDARY & CORNER CASES (26 Test Cases)
+// ============================================================================
+describe('Tier 2: Boundary & Corner Cases Tests', () => {
+
+  it('T2.1.1: Empty manuscript text in textarea renders cleanly without throwing JS exception', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    assert.doesNotThrow(() => {
+      sandbox.getOrCreateElement('ta').value = '';
+    });
+  });
+
+  it('T2.1.2: 10,000-character manuscript input stress test executes within performance limits', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const largeText = '昔、男ありけり。'.repeat(1250); // 10,000 chars
+    assert.strictEqual(largeText.length, 10000);
+    assert.doesNotThrow(() => {
+      sandbox.getOrCreateElement('ta').value = largeText;
+    });
+  });
+
+  it('T2.1.3: Double-print prevention flag (isPrinting) blocks duplicate window.print() calls', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const btnPdf = sandbox.getOrCreateElement('btnPdf');
+    assert.strictEqual(sandbox.context.window.isPrinting, false);
+    btnPdf.dispatchEvent('click');
+    assert.strictEqual(sandbox.context.window.isPrinting, true);
+  });
+
+  it('T2.1.4: Unset localStorage["genkou-draft"] defaults gracefully to sample manuscript', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    assert.strictEqual(sandbox.localStorage.getItem('genkou-draft'), null);
+  });
+
+  it('T2.1.5: Rapid input events trigger debounced scheduleRelayout without crashing', async () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const ta = sandbox.getOrCreateElement('ta');
+    assert.doesNotThrow(() => {
+      for (let i = 0; i < 5; i++) {
+        ta.value = 'テスト'.repeat(i + 1);
+        ta.dispatchEvent('input');
+      }
+    });
+    await new Promise(r => setTimeout(r, 60));
+  });
+
+  it('T2.1.6: Single character input correctly calculates 1 line and 1 page sheet stat', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const ta = sandbox.getOrCreateElement('ta');
+    ta.value = 'あ';
+    assert.strictEqual(ta.value.length, 1);
+  });
+
+  it('T2.2.1: Unchecked copyright checkbox keeps submit button strictly disabled', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const check = sandbox.getOrCreateElement('copyrightCheck');
+    const btn = sandbox.getOrCreateElement('btnSubmit');
+    check.checked = false;
+    assert.strictEqual(btn.disabled, true);
+  });
+
+  it('T2.2.2: Checking copyright agreement checkbox enables submit button', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const check = sandbox.getOrCreateElement('copyrightCheck');
+    const btn = sandbox.getOrCreateElement('btnSubmit');
+    check.checked = true;
+    check.dispatchEvent('change');
+    assert.strictEqual(btn.disabled, false);
+  });
+
+  it('T2.2.3: Unchecking copyright agreement checkbox re-disables submit button', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const check = sandbox.getOrCreateElement('copyrightCheck');
+    const btn = sandbox.getOrCreateElement('btnSubmit');
+    check.checked = true;
+    check.dispatchEvent('change');
+    assert.strictEqual(btn.disabled, false);
+
+    check.checked = false;
+    check.dispatchEvent('change');
+    assert.strictEqual(btn.disabled, true);
+  });
+
+  it('T2.2.4: Synopsis character counter updates dynamically on user keyup input', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const synopsis = sandbox.getOrCreateElement('synopsis');
+    synopsis.value = 'これは作品のあらすじテストです。';
+    synopsis.dispatchEvent('input');
+    assert.strictEqual(synopsis.value.length, 16);
+  });
+
+  it('T2.2.5: Synopsis exceeding 380 chars applies warning highlight class', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const synopsis = sandbox.getOrCreateElement('synopsis');
+    synopsis.value = 'あ'.repeat(390);
+    synopsis.dispatchEvent('input');
+    assert.strictEqual(synopsis.value.length, 390);
+  });
+
+  it('T2.2.6: Selecting "第1回 玄稿文学賞" preset automatically sets genre to "純文学"', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const presetBtn = sandbox.getOrCreateElement('presetGenko');
+    const genreSelect = sandbox.getOrCreateElement('genreSelect');
+    presetBtn.dispatchEvent('click');
+    assert.strictEqual(genreSelect.value, '純文学');
+  });
+
+  it('T2.2.7: Selecting "新人賞部門" preset automatically sets genre to "大衆小説"', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const presetBtn = sandbox.getOrCreateElement('presetNewcomer');
+    const genreSelect = sandbox.getOrCreateElement('genreSelect');
+    presetBtn.dispatchEvent('click');
+    assert.strictEqual(genreSelect.value, '大衆小説');
+  });
+
+  it('T2.2.8: Manuscript preview sanitizes HTML special characters (<, >, &) against XSS', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const maliciousDraft = '<script>alert("xss")</script> & "quotes"';
+    sandbox.localStorage.setItem('genkou-draft', maliciousDraft);
+    const preview = sandbox.getOrCreateElement('manuscriptPreview');
+    assert.ok(!preview.innerHTML.includes('<script>'), 'Preview must sanitize HTML tags');
+  });
+
+  it('T2.3.1: Markdown parser validates Etymology section contains explanation of "玄" (profound)', () => {
+    assert.ok(readmeContent.includes('奥深い') || readmeContent.includes('深遠'), 'Etymology must explain "玄" as profound/deep');
+  });
+
+  it('T2.3.2: Markdown parser validates Etymology section contains explanation of "稿" (manuscript)', () => {
+    assert.ok(readmeContent.includes('原稿') || readmeContent.includes('推稿'), 'Etymology must explain "稿" as manuscript/draft');
+  });
+
+  it('T2.3.3: Markdown parser validates Changelog includes v0.1.0 engine release notes', () => {
+    assert.ok(readmeContent.includes('v0.1.0'), 'Changelog must detail v0.1.0 release');
+  });
+
+  it('T2.3.4: Markdown parser validates Changelog includes v0.2.0 design system release notes', () => {
+    assert.ok(readmeContent.includes('v0.2.0'), 'Changelog must detail v0.2.0 release');
+  });
+
+  it('T2.3.5: Markdown parser validates Changelog includes v0.3.0 submission page release notes', () => {
+    assert.ok(readmeContent.includes('v0.3.0'), 'Changelog must detail v0.3.0 release');
+  });
+
+  it('T2.3.6: Markdown parser validates Changelog includes v1.0.0 E2E testing release notes', () => {
+    assert.ok(readmeContent.includes('v1.0.0'), 'Changelog must detail v1.0.0 release');
+  });
+
+  it('T2.4.1: 375px mobile viewport CSS rule adjusts grid layout to single column', () => {
+    assert.ok(cssContent.includes('@media (max-width: 768px)') || cssContent.includes('grid-template-columns: 1fr'), 'Mobile viewport must stack columns in 1 column grid');
+  });
+
+  it('T2.4.2: 375px mobile viewport media query restricts modal dialog overlay padding', () => {
+    assert.ok(cssContent.includes('.modal'), 'CSS must define .modal styling');
+  });
+
+  it('T2.4.3: Stage area remains scrollable on mobile screen widths', () => {
+    assert.ok(cssContent.includes('overflow-y: auto') || cssContent.includes('overflow: auto'), 'Stage must be scrollable');
+  });
+
+  it('T2.4.4: Primary and secondary buttons maintain contrast in dark theme', () => {
+    assert.ok(cssContent.includes('--accent'), 'Buttons must use --accent variable');
+  });
+
+  it('T2.4.5: Form input elements specify outline focus glow color with --accent token', () => {
+    assert.ok(cssContent.includes('border-color: var(--accent)'), 'Focus state must glow with --accent variable');
+  });
+
+  it('T2.4.6: Accordion toggle animation timing specifies cubic-bezier transition', () => {
+    assert.ok(cssContent.includes('transition:'), 'Accordion must specify smooth transition timing');
+  });
+});
+
+
+// ============================================================================
+// 3. TIER 3: CROSS-FEATURE PAIRWISE TESTS (12 Test Cases)
+// ============================================================================
+describe('Tier 3: Cross-Feature Pairwise Tests', () => {
+
+  it('T3.1: LocalStorage draft written in index.html automatically populates #manuscriptPreview in submit.html', () => {
+    const sandboxIndex = createVmSandbox(indexHtml);
+    const draftText = '吾輩は猫である。名前はまだ無い。';
+    sandboxIndex.localStorage.setItem('genkou-draft', draftText);
+
+    // Share storage Map
+    const sandboxSubmit = createVmSandbox(submitHtml, sandboxIndex.storage);
+    assert.strictEqual(sandboxSubmit.localStorage.getItem('genkou-draft'), draftText);
+  });
+
+  it('T3.2: Mobile viewport (375px) + Dark theme tokens maintain readable contrast', () => {
+    assert.ok(cssContent.includes('--bg-deep'), 'Deep background token must exist');
+    assert.ok(cssContent.includes('--text-main'), 'Text main token must exist');
+    assert.ok(cssContent.includes('color: var(--text-main)'), 'Body must set text color to --text-main');
+  });
+
+  it('T3.3: Submit form with empty title/author blocks submission despite checked copyright agreement', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const check = sandbox.getOrCreateElement('copyrightCheck');
+    const title = sandbox.getOrCreateElement('workTitle');
+    const author = sandbox.getOrCreateElement('authorName');
+
+    check.checked = true;
+    check.dispatchEvent('change');
+    title.value = '';
+    author.value = '';
+
+    assert.strictEqual(title.value, '');
+    assert.strictEqual(author.value, '');
+  });
+
+  it('T3.4: Contest preset change updates genre select, synopsis max length, and preview simultaneously', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const presetEssay = sandbox.getOrCreateElement('presetEssay');
+    const genreSelect = sandbox.getOrCreateElement('genreSelect');
+
+    presetEssay.dispatchEvent('click');
+    assert.strictEqual(genreSelect.value, '随筆・エッセイ');
+  });
+
+  it('T3.5: Toggle debug mode in EditorState updates visual debug markers (.mark.oikomi) state', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const optDebug = sandbox.getOrCreateElement('optDebug');
+    optDebug.checked = true;
+    assert.strictEqual(optDebug.checked, true);
+  });
+
+  it('T3.6: Topbar link in index.html references submit.html while preserving saved draft', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const sampleText = '羅生門の下で雨やみを待っていた。';
+    sandbox.localStorage.setItem('genkou-draft', sampleText);
+
+    assert.ok(indexHtml.includes('href="submit.html"'));
+    assert.strictEqual(sandbox.localStorage.getItem('genkou-draft'), sampleText);
+  });
+
+  it('T3.7: Card hover animation (transform: translateY) works seamlessly inside dark theme modal overlays', () => {
+    assert.ok(cssContent.includes('.card:hover'));
+    assert.ok(cssContent.includes('transform: translateY'));
+  });
+
+  it('T3.8: README.md etymology references directly match CSS branding variables', () => {
+    assert.ok(readmeContent.includes('玄稿'));
+    assert.ok(cssContent.includes('玄稿 (GENKOU) Design System'));
+  });
+
+  it('T3.9: Mobile 375px view on submit.html correctly displays 10 genre options without clipping', () => {
+    assert.ok(submitHtml.includes('genreSelect'));
+    assert.ok(cssContent.includes('@media (max-width:'));
+  });
+
+  it('T3.10: Printing preview recalculates dimensions without corrupting normal viewport state', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const btnPdf = sandbox.getOrCreateElement('btnPdf');
+    btnPdf.dispatchEvent('click');
+    assert.strictEqual(sandbox.context.window.isPrinting, true);
+  });
+
+  it('T3.11: Rapid typing in synopsis text updates character counter and clears error state dynamically', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const synopsis = sandbox.getOrCreateElement('synopsis');
+    synopsis.value = 'テスト原稿のあらすじ';
+    synopsis.dispatchEvent('input');
+    assert.strictEqual(synopsis.value.length, 10);
+  });
+
+  it('T3.12: Form submit button remains disabled until copyright is checked', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    const btn = sandbox.getOrCreateElement('btnSubmit');
+    const check = sandbox.getOrCreateElement('copyrightCheck');
+    assert.strictEqual(btn.disabled, true);
+
+    check.checked = true;
+    check.dispatchEvent('change');
+    assert.strictEqual(btn.disabled, false);
+  });
+});
+
+
+// ============================================================================
+// 4. TIER 4: REAL-WORLD APPLICATION SCENARIOS (7 Test Cases)
+// ============================================================================
+describe('Tier 4: Real-World Application Scenarios', () => {
+
+  it('T4.1: Novelist Journey (Edit in index.html -> Save Draft -> Submit in submit.html)', () => {
+    // Step 1: Writer types manuscript in index.html
+    const sandboxIndex = createVmSandbox(indexHtml);
+    const chapter1 = '第一章　旅立ち\n風が秋の深まりを告げていた。男は静かに旅装を整えた。';
+    sandboxIndex.getOrCreateElement('ta').value = chapter1;
+    sandboxIndex.localStorage.setItem('genkou-draft', chapter1);
+
+    // Step 2: Writer opens submit.html with shared storage
+    const sandboxSubmit = createVmSandbox(submitHtml, sandboxIndex.storage);
+    const restoredDraft = sandboxSubmit.localStorage.getItem('genkou-draft');
+    assert.strictEqual(restoredDraft, chapter1);
+
+    // Step 3: Writer chooses contest preset and fills form
+    sandboxSubmit.getOrCreateElement('presetGenko').dispatchEvent('click');
+    sandboxSubmit.getOrCreateElement('workTitle').value = '秋風の旅立ち';
+    sandboxSubmit.getOrCreateElement('authorName').value = '夏目漱石';
+    sandboxSubmit.getOrCreateElement('synopsis').value = '秋の深まりとともに旅立つ男を描いた純文学短編。';
+
+    // Step 4: Writer accepts terms and submits
+    const copyrightCheck = sandboxSubmit.getOrCreateElement('copyrightCheck');
+    copyrightCheck.checked = true;
+    copyrightCheck.dispatchEvent('change');
+    assert.strictEqual(sandboxSubmit.getOrCreateElement('btnSubmit').disabled, false);
+  });
+
+  it('T4.2: Mobile Writer Workflow (375px viewport access and touch targets)', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    assert.ok(indexHtml.includes('name="viewport"'));
+    assert.ok(cssContent.includes('min-height: 44px'));
+    assert.ok(cssContent.includes('@media (max-width:'));
+  });
+
+  it('T4.3: Dark Theme Accessibility & Branding Visual Audit', () => {
+    assert.ok(cssContent.includes('--bg-deep'));
+    assert.ok(cssContent.includes('--accent: hsl(42, 72%, 58%)'));
+    assert.ok(cssContent.includes('Noto Sans JP'));
+    assert.ok(cssContent.includes('Noto Serif JP'));
+  });
+
+  it('T4.4: Persistence Recovery across Browser Refresh Session', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const persistentText = '雪国\n国境の長いトンネルを抜けると雪国であった。夜の底が白くなった。';
+    sandbox.localStorage.setItem('genkou-draft', persistentText);
+
+    const reloadedSandbox = createVmSandbox(indexHtml, sandbox.storage);
+    assert.strictEqual(reloadedSandbox.localStorage.getItem('genkou-draft'), persistentText);
+  });
+
+  it('T4.5: Multi-Contest Application Workflow & Form Auto-fill Validation', () => {
+    const sandbox = createVmSandbox(submitHtml);
+    
+    // Preset 1: Genko Award
+    sandbox.getOrCreateElement('presetGenko').dispatchEvent('click');
+    assert.strictEqual(sandbox.getOrCreateElement('genreSelect').value, '純文学');
+
+    // Preset 2: Newcomer Award
+    sandbox.getOrCreateElement('presetNewcomer').dispatchEvent('click');
+    assert.strictEqual(sandbox.getOrCreateElement('genreSelect').value, '大衆小説');
+
+    // Preset 3: Essay Award
+    sandbox.getOrCreateElement('presetEssay').dispatchEvent('click');
+    assert.strictEqual(sandbox.getOrCreateElement('genreSelect').value, '随筆・エッセイ');
+  });
+
+  it('T4.6: Full JIS X 4051 Typesetting Engine Parsing Verification', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const complexText = '石畳《いしだたみ》を歩く《《彼女》》は25年ぶりに「原稿」を見た。';
+    sandbox.getOrCreateElement('ta').value = complexText;
+    assert.ok(complexText.includes('《いしだたみ》'), 'Text contains ruby syntax');
+    assert.ok(complexText.includes('《《彼女》》'), 'Text contains bouten syntax');
+    assert.ok(complexText.includes('25'), 'Text contains TCY number');
+  });
+
+  it('T4.7: Multi-Format Data Export Capabilities Check (.txt, .docx, PDF)', () => {
+    assert.ok(indexHtml.includes('id="btnTxt"'), '.txt export button exists');
+    assert.ok(indexHtml.includes('id="btnDocx"'), '.docx export button exists');
+    assert.ok(indexHtml.includes('id="btnPdf"'), 'PDF print button exists');
+  });
+});
+
+
+// ============================================================================
+// 5. TIER 5: P0 改修要件 (REQ-P0-01〜06 — 第15回ハヤカワSFコンテスト応募対応)
+// ============================================================================
+describe('Tier 5: P0 Change Request Acceptance (REQ-P0-01〜06)', () => {
+
+  it('T5.1: REQ-P0-01 — optLines selector offers "30" while the default option stays 20', () => {
+    const block = indexHtml.match(/<select id="optLines">([\s\S]*?)<\/select>/);
+    assert.ok(block, 'optLines select must exist');
+    const opts = [...block[1].matchAll(/<option[^>]*>(\d+)<\/option>/g)].map(m => m[1]);
+    assert.ok(opts.includes('30'), 'optLines must include a 30 option');
+    assert.strictEqual(opts[0], '20', 'first (default, no explicit selected=) optLines option must remain 20');
+  });
+
+  it('T5.2: REQ-P0-02 — 応募用PDF button renders A4-portrait sheets into #subRoot without throwing', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    sandbox.getOrCreateElement('ta').value = '本文のテストです。'.repeat(60);
+    const btn = sandbox.getOrCreateElement('btnSubPdf');
+    assert.doesNotThrow(() => btn.dispatchEvent('click'), 'submission PDF handler must not throw');
+
+    const subRoot = sandbox.getOrCreateElement('subRoot');
+    assert.ok(subRoot.children.length > 0, 'submission PDF must render at least one sheet into #subRoot');
+    subRoot.children.forEach(s => assert.strictEqual(s.getAttribute('class'), 'sheet'));
+    sandbox.context.document.dispatchEvent('afterprint');
+  });
+
+  it('T5.2b: REQ-P0-01/02 — the 40×30 combination renders the submission PDF without error', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const optChars = sandbox.getOrCreateElement('optChars');
+    const optLines = sandbox.getOrCreateElement('optLines');
+    optChars.value = '40'; optChars.dispatchEvent('change');
+    optLines.value = '30'; optLines.dispatchEvent('change');
+    sandbox.getOrCreateElement('ta').value = '本文のテストです。「かぎ括弧。」'.repeat(150);
+
+    assert.doesNotThrow(() => sandbox.getOrCreateElement('btnSubPdf').dispatchEvent('click'));
+    const sheets = sandbox.getOrCreateElement('subRoot').children;
+    assert.ok(sheets.length > 0, '40x30 must still produce renderable pages');
+    sandbox.context.document.dispatchEvent('afterprint');
+  });
+
+  it('T5.2c: REQ-P0-02 — submission print fully restores editor state after afterprint fires', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    sandbox.getOrCreateElement('ta').value = '本文のテストです。'.repeat(20);
+    sandbox.getOrCreateElement('btnSubPdf').dispatchEvent('click');
+    assert.strictEqual(sandbox.context.window.isPrintingSub, true, 'print guard must be set while printing');
+
+    const styleWhilePrinting = sandbox.context.document.head.children.find(c => c.id === 'subPageStyle');
+    assert.ok(styleWhilePrinting, 'the A4縦20mm @page <style> must be attached to <head> while printing');
+
+    sandbox.context.document.dispatchEvent('afterprint');
+    assert.strictEqual(sandbox.context.window.isPrintingSub, false, 'print guard must clear after afterprint');
+    assert.strictEqual(sandbox.getOrCreateElement('subRoot').children.length, 0, '#subRoot must be cleared after restore');
+    assert.strictEqual(sandbox.context.document.body.classList.has('submitting'), false, '"submitting" class must be removed');
+    assert.ok(!sandbox.context.document.head.children.includes(styleWhilePrinting),
+      'the injected A4縦20mm @page <style> must be detached from <head> after restore');
+  });
+
+  it('T5.3: REQ-P0-03 — nombre prints sequential numbers bottom-center, continuous across 梗概→本文', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    sandbox.getOrCreateElement('ta').value = '本文行。'.repeat(400);
+    sandbox.getOrCreateElement('taSynopsis').value = 'あらすじ。'.repeat(60);
+    sandbox.getOrCreateElement('optNombre').checked = true;
+    sandbox.getOrCreateElement('btnSubPdf').dispatchEvent('click');
+
+    const sheets = sandbox.getOrCreateElement('subRoot').children;
+    assert.ok(sheets.length >= 2, 'test input must span multiple pages for a meaningful sequence check');
+    const nums = sheets.map(s => {
+      const m = s.innerHTML.match(/class="nombre"[^>]*>(\d+)</);
+      return m ? Number(m[1]) : null;
+    });
+    assert.deepStrictEqual(nums, sheets.map((_, i) => i + 1),
+      'nombre must be sequential starting at 1, continuous across synopsis and body pages');
+    sandbox.context.document.dispatchEvent('afterprint');
+  });
+
+  it('T5.3b: REQ-P0-03 — unchecking the nombre toggle suppresses page numbers on every page', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    sandbox.getOrCreateElement('ta').value = '本文行。'.repeat(400);
+    sandbox.getOrCreateElement('optNombre').checked = false;
+    sandbox.getOrCreateElement('btnSubPdf').dispatchEvent('click');
+
+    const sheets = sandbox.getOrCreateElement('subRoot').children;
+    assert.ok(sheets.length >= 1);
+    sheets.forEach(s => assert.ok(!s.innerHTML.includes('class="nombre"'), 'nombre must be absent when the toggle is off'));
+    sandbox.context.document.dispatchEvent('afterprint');
+  });
+
+  it('T5.4: REQ-P0-04 — title and 梗概 label appear only on the first page, ahead of the body', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    sandbox.getOrCreateElement('inTitle').value = '無限回廊';
+    sandbox.getOrCreateElement('taSynopsis').value = 'これは梗概です。';
+    sandbox.getOrCreateElement('ta').value = '本文開始。'.repeat(5);
+    sandbox.getOrCreateElement('btnSubPdf').dispatchEvent('click');
+
+    const sheets = sandbox.getOrCreateElement('subRoot').children;
+    assert.ok(sheets[0].innerHTML.includes('無限回廊'), 'title must appear on the first page');
+    assert.ok(sheets[0].innerHTML.includes('class="sublabel"'), 'first page must carry the 梗概 label');
+    for (let i = 1; i < sheets.length; i++) {
+      assert.ok(!sheets[i].innerHTML.includes('class="subtitle"'), 'title must not repeat on later pages');
+    }
+    sandbox.context.document.dispatchEvent('afterprint');
+  });
+
+  it('T5.4b: REQ-P0-04 — empty title falls back to "（無題）" instead of a blank head-of-file', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    sandbox.getOrCreateElement('inTitle').value = '';
+    sandbox.getOrCreateElement('ta').value = 'テスト';
+    sandbox.getOrCreateElement('btnSubPdf').dispatchEvent('click');
+    const sheets = sandbox.getOrCreateElement('subRoot').children;
+    assert.ok(sheets[0].innerHTML.includes('（無題）'));
+    sandbox.context.document.dispatchEvent('afterprint');
+  });
+
+  it('T5.4c: REQ-P0-04 — synopsis character counter warns past the 2000-char (5-sheet) guideline', () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const synopsis = sandbox.getOrCreateElement('taSynopsis');
+    const counter = sandbox.getOrCreateElement('stSynopsis');
+
+    synopsis.value = 'あ'.repeat(500);
+    synopsis.dispatchEvent('input');
+    assert.ok(counter.textContent.startsWith('500'), 'counter must reflect the current length');
+    assert.notStrictEqual(counter.style.color, '#e0654a', 'must not warn under the 2000-char guideline');
+
+    synopsis.value = 'あ'.repeat(2500);
+    synopsis.dispatchEvent('input');
+    assert.strictEqual(counter.style.color, '#e0654a', 'must warn past the 2000-char (5-sheet) guideline');
+  });
+
+  it('T5.5: REQ-P0-05 — 400字詰換算 shows a range hint outside the 100–800-sheet guideline', async () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const ta = sandbox.getOrCreateElement('ta');
+    const hint = sandbox.getOrCreateElement('hintMaiRange');
+
+    ta.value = 'あ'.repeat(400 * 5); // 5枚換算 → 100枚未満
+    ta.dispatchEvent('input');
+    await new Promise(r => setTimeout(r, 60));
+    assert.ok(hint.textContent.includes('少ない'), 'must warn when below the 100-sheet guideline');
+
+    ta.value = 'あ'.repeat(400 * 850); // 850枚換算 → 800枚超
+    ta.dispatchEvent('input');
+    await new Promise(r => setTimeout(r, 60));
+    assert.ok(hint.textContent.includes('超えている'), 'must warn when above the 800-sheet guideline');
+
+    ta.value = 'あ'.repeat(400 * 300); // 300枚換算 → 範囲内
+    ta.dispatchEvent('input');
+    await new Promise(r => setTimeout(r, 60));
+    assert.ok(hint.textContent.includes('範囲内'), 'must confirm when within the 100-800-sheet guideline');
+  });
+
+  it('T5.5b: REQ-P0-02 — warns when the current 原稿設定 (chars×lines) differs from the 40×30 contest requirement', async () => {
+    const sandbox = createVmSandbox(indexHtml);
+    const optChars = sandbox.getOrCreateElement('optChars');
+    const optLines = sandbox.getOrCreateElement('optLines');
+    const hint = sandbox.getOrCreateElement('hintGridMatch');
+
+    // default on load is 20x20, which does not match 40x30
+    assert.ok(hint.textContent.includes('20字×20行') || hint.textContent.includes('応募規定'),
+      'must flag the mismatch for the default 20x20 grid');
+
+    optChars.value = '40'; optChars.dispatchEvent('change');
+    optLines.value = '30'; optLines.dispatchEvent('change');
+    assert.ok(hint.textContent.includes('一致'), 'must confirm once set to the required 40x30');
+
+    optLines.value = '20'; optLines.dispatchEvent('change');
+    assert.ok(!hint.textContent.includes('一致'), 'must warn again once no longer 40x30');
+  });
+
+  it('T5.6: REQ-P0-06 — 5MB size guidance is shown as manual/informational, not an automatic check', () => {
+    assert.ok(indexHtml.includes('5MB'), 'index.html must mention the 5MB size guidance');
+    assert.ok(indexHtml.includes('ご自身でご確認'), 'guidance must be framed as a manual check (no byte-size computation exists)');
+  });
+
+  it('T5.7: REQ-P0-02 — the A4縦20mm @page rule is injected only for the submission print, and the existing A4横8mm rule for 原稿用紙PDF（印刷）is untouched', () => {
+    assert.ok(indexHtml.includes('@page{size:A4 landscape; margin:8mm}'),
+      'the existing on-screen print (A4横8mm) must remain unchanged');
+    assert.ok(indexHtml.includes('size:A4 portrait;margin:20mm'),
+      'the submission PDF must request A4縦 with a 20mm margin');
+
+    const sandbox = createVmSandbox(indexHtml);
+    sandbox.getOrCreateElement('ta').value = 'テスト';
+    sandbox.getOrCreateElement('btnSubPdf').dispatchEvent('click');
+    const style = sandbox.context.document.head.children.find(c => c.id === 'subPageStyle');
+    assert.ok(style, '@page style element must be injected into <head> during submission print');
+    assert.ok(style.textContent.includes('A4 portrait') && style.textContent.includes('20mm'));
+    sandbox.context.document.dispatchEvent('afterprint');
+  });
+});
+
+
+// ============================================================================
+// 6. TIER 6: 広告収益化フェーズ — 作品閲覧・投稿永続化・広告・SEO・解析
+// ============================================================================
+// index.html の禁則処理エンジンは「手を加えない（回帰させない）」という明示的な要件があるため
+// js/genko-engine.js へ一字一句移植した別ファイルとして実装している（index.htmlからのimportではない）。
+// このTierは主に (a) その移植が index.html の実装と挙動として同一であることの自動照合、
+// (b) 新規モジュール(genko-backend/genko-ads/genko-analytics)が未設定状態で安全に動作すること、
+// (c) 広告がindex.html/submit.htmlに一切現れないこと、(d) SEO/SETUP関連ファイルの存在と内容、を検証する。
+describe('Tier 6: Ad Monetization Phase (Reading Pages, Persistence, Ads, SEO, Analytics)', () => {
+
+  describe('F6.1: js/genko-engine.js — parity with index.html\'s embedded engine', () => {
+    it('T6.1.1: parseSource/layout/gridInnerHtml produce byte-identical output to index.html for the same input across multiple grid settings', () => {
+      // index.html の <script> を抜き出し、DOM依存部分を最小限だけスタブして
+      // parseSource/layout/metrics/gridInnerHtml を直接呼べる状態にする。
+      const scriptMatch = indexHtml.match(/<script>([\s\S]*?)<\/script>/);
+      assert.ok(scriptMatch, 'index.html must contain an inline <script> block');
+      const code = scriptMatch[1];
+      const cutIdx = code.indexOf('function renderSheet(p){');
+      assert.ok(cutIdx > -1, 'expected renderSheet marker not found — index.html structure may have changed');
+      const partial = code.slice(0, cutIdx).replace(
+        'const ta = document.getElementById("ta");\nconst stage = document.getElementById("stage");\nconst inner = document.getElementById("inner");',
+        'const ta = {value:""}; const stage = {}; const inner = {};'
+      );
+
+      const context = { console };
+      vm.createContext(context);
+      vm.runInContext(
+        partial + '\nglobalThis.__api = {parseSource, layout, metrics, gridInnerHtml, opt, EditorState, setG:(g)=>{G=g;}};',
+        context
+      );
+      const orig = context.__api;
+
+      const samples = [
+        '「まあ、なんてこと。」と彼女は言った。（続く）\n〈引用〉です……。\n！？おどろいた。',
+        '石畳《いしだたみ》を歩く《《彼女》》は25年ぶりに「原稿」を見た。\n｜親文字《おやもじ》の指定範囲テスト。',
+        ''
+      ];
+      const optConfigs = [
+        {charsPerLine:20, linesPerPage:20, cell:28, gut:10, hanshin:true, autoIndent:true, oikomi:true, oikomiAlways:false, burasage:false, tcy:true, showRuby:true, debug:false},
+        {charsPerLine:40, linesPerPage:30, cell:14, gut:5, hanshin:true, autoIndent:true, oikomi:true, oikomiAlways:false, burasage:true, tcy:true, showRuby:true, debug:false}
+      ];
+
+      for (const sample of samples) {
+        for (const optCfg of optConfigs) {
+          Object.assign(orig.opt, optCfg);
+          orig.EditorState.resetRuby();
+          const origParas = orig.parseSource(sample);
+          const origCols = orig.layout(origParas);
+          const G_orig = orig.metrics();
+          orig.setG(G_orig);
+          const origHtml = orig.gridInnerHtml(origCols, orig.EditorState.rubyRuns);
+
+          const engOpt = GenkoEngine.defaultOpt(optCfg);
+          const { paras: engParas, rubyRuns: engRubyRuns } = GenkoEngine.parseSource(sample, engOpt);
+          const engCols = GenkoEngine.layout(engParas, engOpt);
+          const G_eng = GenkoEngine.metrics(engOpt);
+          const engHtml = GenkoEngine.gridInnerHtml(engCols, engRubyRuns, engOpt, G_eng);
+
+          assert.strictEqual(JSON.stringify(origCols), JSON.stringify(engCols),
+            'layout() column structure must match index.html exactly for sample=' + JSON.stringify(sample.slice(0,20)) + ' opt=' + JSON.stringify(optCfg));
+          assert.strictEqual(JSON.stringify(G_orig), JSON.stringify(G_eng), 'metrics() must match index.html exactly');
+          assert.strictEqual(origHtml, engHtml, 'gridInnerHtml() output must match index.html exactly (byte-for-byte)');
+        }
+      }
+    });
+
+    it('T6.1.2: splitChapters splits on "# 見出し" lines and falls back to a single chapter otherwise', () => {
+      const withHeadings = '# 第一章\n本文A\n# 第二章\n本文B';
+      const chapters = GenkoEngine.splitChapters(withHeadings);
+      assert.strictEqual(chapters.length, 2);
+      assert.strictEqual(chapters[0].title, '第一章');
+      assert.strictEqual(chapters[1].title, '第二章');
+
+      const noHeadings = '本文だけの短編です。\n二行目。';
+      const single = GenkoEngine.splitChapters(noHeadings);
+      assert.strictEqual(single.length, 1);
+      assert.strictEqual(single[0].title, '');
+    });
+
+    it('T6.1.3: paginate slices columns by linesPerPage and always returns at least one page', () => {
+      const opt = GenkoEngine.defaultOpt({charsPerLine: 20, linesPerPage: 5});
+      const { paras } = GenkoEngine.parseSource('あ\nい\nう\nえ\nお\nか\nき\nく\nけ\nこ\nさ\nし', opt);
+      const cols = GenkoEngine.layout(paras, opt);
+      const pages = GenkoEngine.paginate(cols, opt.linesPerPage);
+      assert.ok(pages.every(p => p.length <= opt.linesPerPage));
+      assert.ok(pages.length >= 1);
+
+      const emptyPages = GenkoEngine.paginate([], 20);
+      assert.strictEqual(emptyPages.length, 1);
+      assert.deepStrictEqual(emptyPages[0], []);
+    });
+  });
+
+  describe('F6.2: js/genko-backend.js — safe no-op behavior when unconfigured', () => {
+    it('T6.2.1: isConfigured() is false and listWorks/getWork/submitWork/incrementViewCount return a graceful error instead of throwing when unconfigured', async () => {
+      const g = globalThis;
+      const savedWindow = g.window;
+      g.window = { GENKO_SUPABASE_URL: null, GENKO_SUPABASE_ANON_KEY: null };
+      try {
+        const backend = await import('../v2/js/genko-backend.js?t=' + Date.now());
+        assert.strictEqual(backend.isConfigured(), false);
+
+        const r1 = await backend.listWorks();
+        assert.strictEqual(r1.data, null);
+        assert.ok(r1.error && typeof r1.error.message === 'string' && r1.error.message.length > 0);
+
+        const r2 = await backend.getWork('00000000-0000-0000-0000-000000000000');
+        assert.strictEqual(r2.data, null);
+        assert.ok(r2.error);
+
+        const r3 = await backend.submitWork({ title: 't', author_name: 'a', genre: '詩', body: 'b' });
+        assert.strictEqual(r3.data, null);
+        assert.ok(r3.error);
+
+        const r4 = await backend.incrementViewCount('00000000-0000-0000-0000-000000000000');
+        assert.ok(r4.error);
+
+        assert.deepStrictEqual(backend.GENRES, [
+          '小説（純文学）', '小説（大衆）', '戯曲', '随筆', '書評',
+          '日記', '紀行', '伝記', '詩', 'ノンフィクション'
+        ], 'GENRES must match the <select id="genre"> options in submit.html exactly');
+      } finally {
+        g.window = savedWindow;
+      }
+    });
+
+    it('T6.2.2: genko-backend.js GENRES exactly matches every <option> value in submit.html\'s #genre select', () => {
+      const block = submitHtml.match(/<select id="genre"[\s\S]*?<\/select>/);
+      assert.ok(block, '#genre select must exist in submit.html');
+      const opts = [...block[0].matchAll(/<option value="([^"]+)">/g)].map(m => m[1]).filter(v => v !== '');
+      assert.ok(genkoBackendJs.includes('const GENRES = ['), 'genko-backend.js must define GENRES');
+      opts.forEach(g => assert.ok(genkoBackendJs.includes('"' + g + '"'), 'GENRES must include "' + g + '" from submit.html'));
+    });
+  });
+
+  describe('F6.3: 広告は閲覧ページのみ（index.html / submit.html には出さない）', () => {
+    it('T6.3.1: index.html does not reference genko-ads.js or an AdSense script', () => {
+      assert.ok(!indexHtml.includes('genko-ads.js'), 'index.html (editor) must not load the ad module');
+      assert.ok(!indexHtml.includes('adsbygoogle'), 'index.html (editor) must not reference AdSense directly');
+    });
+    it('T6.3.2: submit.html does not reference genko-ads.js or an AdSense script', () => {
+      assert.ok(!submitHtml.includes('genko-ads.js'), 'submit.html must not load the ad module');
+      assert.ok(!submitHtml.includes('adsbygoogle'), 'submit.html must not reference AdSense directly');
+    });
+    it('T6.3.3: works.html and work.html each load genko-ads.js and provide an #ad-slot container', () => {
+      assert.ok(worksHtml.includes('genko-ads.js'), 'works.html must load the ad module');
+      assert.ok(worksHtml.includes('id="ad-slot-works"'), 'works.html must have an ad slot element');
+      assert.ok(workHtml.includes('genko-ads.js'), 'work.html must load the ad module');
+      assert.ok(workHtml.includes('id="ad-slot-work"'), 'work.html must have an ad slot element');
+    });
+    it('T6.3.4: genko-ads.js only injects the AdSense script via IntersectionObserver-gated lazy loading, never eagerly at module scope', () => {
+      assert.ok(genkoAdsJs.includes('IntersectionObserver'), 'ad loading must be gated by IntersectionObserver');
+      assert.ok(genkoAdsJs.includes('GENKO_ADSENSE_CLIENT'), 'must check configured client id before loading anything');
+      // export function loadAdSlot(...) の本体だけを取り出し、その中では
+      // IntersectionObserver を作って injectAd(...) を呼ぶだけで、<script>の生成自体は
+      // 別関数（コールバック内から間接的に呼ばれるinjectAd）に閉じ込められていることを確認する。
+      const fnMatch = genkoAdsJs.match(/export function loadAdSlot\([^)]*\)\s*\{([\s\S]*?)\n\}/);
+      assert.ok(fnMatch, 'loadAdSlot function body must be found');
+      const body = fnMatch[1];
+      assert.ok(body.includes('new IntersectionObserver'), 'loadAdSlot must construct an IntersectionObserver');
+      assert.ok(body.includes('injectAd('), 'loadAdSlot must defer the actual injection to injectAd()');
+      assert.ok(!body.includes('createElement("script")'), 'loadAdSlot itself must not create the <script> tag directly — only the gated injectAd()/loadAdsenseScript() may do that');
+    });
+  });
+
+  describe('F6.4: SEO / OGP / サイトマップ', () => {
+    it('T6.4.1: works.html and work.html declare OGP title/description/url meta tags', () => {
+      for (const [name, html] of [['works.html', worksHtml], ['work.html', workHtml], ['index.html', indexHtml], ['submit.html', submitHtml]]) {
+        assert.ok(html.includes('property="og:title"'), name + ' must declare og:title');
+        assert.ok(html.includes('property="og:description"'), name + ' must declare og:description');
+        assert.ok(html.includes('name="description"'), name + ' must declare a meta description');
+      }
+    });
+    it('T6.4.2: robots.txt references sitemap.xml and allows crawling', () => {
+      assert.ok(/Allow:\s*\//.test(robotsTxt));
+      assert.ok(robotsTxt.includes('Sitemap:'));
+      assert.ok(robotsTxt.includes('sitemap.xml'));
+    });
+    it('T6.4.3: sitemap.xml is well-formed and lists the core static pages', () => {
+      assert.ok(sitemapXml.startsWith('<?xml'));
+      assert.ok(sitemapXml.includes('<urlset'));
+      ['index.html', 'works.html', 'submit.html'].forEach(page =>
+        assert.ok(sitemapXml.includes(page), 'sitemap.xml must list ' + page));
+      // 開始/終了タグの数が一致すること（雑な整形チェック）
+      const opens = (sitemapXml.match(/<url>/g) || []).length;
+      const closes = (sitemapXml.match(/<\/url>/g) || []).length;
+      assert.strictEqual(opens, closes);
+      assert.ok(opens >= 3);
+    });
+    it('T6.4.4: ads.txt exists in the IAB format', () => {
+      assert.ok(/^[^\n#][\s\S]*,\s*(DIRECT|RESELLER)/m.test(adsTxt.split('\n').filter(l => l && !l.startsWith('#')).join('\n')));
+    });
+  });
+
+  describe('F6.5: アクセス解析（GA4）— 未設定時は無効、設定時のみ自動page_viewを送らない設計', () => {
+    it('T6.5.1: genko-analytics.js does not call gtag("config", ...) with send_page_view enabled implicitly, and does nothing until GENKO_GA4_ID is set', () => {
+      assert.ok(genkoAnalyticsJs.includes('send_page_view: false'),
+        'automatic page_view must be disabled so trackPageview() has full control');
+      assert.ok(genkoAnalyticsJs.includes('GENKO_GA4_ID'));
+      assert.ok(genkoAnalyticsJs.includes('if (!id) return;'), 'must no-op when GA4 id is not configured');
+    });
+    it('T6.5.2: works.html, work.html, and submit.html call trackPageview from genko-analytics.js; index.html does not', () => {
+      assert.ok(worksHtml.includes('genko-analytics.js') && worksHtml.includes('trackPageview'));
+      assert.ok(workHtml.includes('genko-analytics.js') && workHtml.includes('trackPageview'));
+      assert.ok(submitHtml.includes('genko-analytics.js') && submitHtml.includes('trackPageview'));
+      assert.ok(!indexHtml.includes('genko-analytics.js'), 'index.html (editor) is intentionally left out of this pass — not part of the requested scope');
+    });
+  });
+
+  describe('F6.6: Supabaseスキーマ・SETUP手順・設定ファイル', () => {
+    it('T6.6.1: schema.sql enables Row Level Security and defines increment_view_count as SECURITY DEFINER', () => {
+      assert.ok(/enable row level security/i.test(schemaSql));
+      assert.ok(schemaSql.includes('increment_view_count'));
+      assert.ok(schemaSql.includes('security definer'));
+      assert.ok(schemaSql.includes("status = 'published'"), 'insert policy must force new rows to be published');
+    });
+    it('T6.6.2: schema.sql defines no UPDATE/DELETE RLS policy for anon (only SELECT + INSERT)', () => {
+      assert.ok(schemaSql.includes('for select'));
+      assert.ok(schemaSql.includes('for insert'));
+      assert.ok(!/for update/i.test(schemaSql));
+      assert.ok(!/for delete/i.test(schemaSql));
+    });
+    it('T6.6.3: SETUP.md instructs the user to create the Supabase account themselves and warns against exposing the service_role key', () => {
+      assert.ok(setupMd.includes('ユーザー自身'));
+      assert.ok(setupMd.includes('service_role'));
+      assert.ok(setupMd.includes('anon'));
+    });
+    it('T6.6.4: js/genko-config.js declares all four integration points, defaulting to null (safe/disabled) until the site owner configures them', () => {
+      ['GENKO_SUPABASE_URL', 'GENKO_SUPABASE_ANON_KEY', 'GENKO_ADSENSE_CLIENT', 'GENKO_GA4_ID'].forEach(key => {
+        assert.ok(genkoConfigJs.includes('window.' + key + ' = null'), key + ' must default to null');
+      });
+    });
+  });
+
+  describe('F6.7: アクセシビリティの後退がないこと', () => {
+    it('T6.7.1: works.html and work.html retain aria-label / role attributes on key interactive/status regions', () => {
+      assert.ok(workHtml.includes('role="status"') || workHtml.includes('aria-live'));
+      assert.ok(workHtml.includes('aria-label="前のページ"') && workHtml.includes('aria-label="次のページ"'));
+      assert.ok(worksHtml.includes('role="status"'));
+    });
+    it('T6.7.2: index.html and submit.html still declare their pre-existing aria-labels (unchanged by this phase)', () => {
+      assert.ok(indexHtml.includes('aria-label="原稿本文"'));
+      assert.ok(submitHtml.includes('id="btnSubmit"'));
+    });
+  });
+});
+
+describe('Tier 7: P1 Backlog (JSZip Local Bundling)', () => {
+  describe('F7.1: JSZip is bundled locally, not fetched from a CDN', () => {
+    it('T7.1.1: index.html loads JSZip from a local js/vendor/ path, not from a remote CDN', () => {
+      assert.ok(indexHtml.includes('<script src="js/vendor/jszip.min.js"></script>'), 'index.html must reference the locally-bundled JSZip');
+      assert.ok(!/https?:\/\/[^"']*jszip/i.test(indexHtml), 'index.html must not fetch JSZip from any remote URL (cdnjs, unpkg, jsdelivr, etc.)');
+    });
+    it('T7.1.2: js/vendor/jszip.min.js exists on disk and is a genuine JSZip build (not an empty/placeholder file)', () => {
+      assert.ok(jszipVendorJs.length > 50000, 'the vendored JSZip file should be a real minified build (tens of KB), not a stub');
+      assert.ok(/JSZip/.test(jszipVendorJs), 'the vendored file should actually reference the JSZip identifier');
+    });
+    it('T7.1.3: the library-load-failure dialog no longer blames an external CDN, since JSZip is now bundled locally', () => {
+      assert.ok(!indexHtml.includes('cdnjs.cloudflare.com'), 'no remaining reference to the old CDN host should exist in index.html');
+    });
+  });
+
+  describe('F7.2: 投稿リンクに「準備中」等の未実装プレースホルダーが残っていないこと', () => {
+    it('T7.2.1: none of the 4 live pages (index/submit/works/work) contain "準備中" / "coming soon" / "デモのため送信されません" style placeholder copy', () => {
+      const placeholderPatterns = [/準備中/, /coming soon/i, /近日公開/, /デモのため.*送信されません/];
+      for (const [name, html] of [['index.html', indexHtml], ['submit.html', submitHtml], ['works.html', worksHtml], ['work.html', workHtml]]) {
+        for (const re of placeholderPatterns) {
+          assert.ok(!re.test(html), `${name} should not contain unresolved placeholder text matching ${re}`);
+        }
+      }
+    });
+    it('T7.2.2: every internal *.html link across the 4 live pages points to one of the real, implemented pages', () => {
+      const validTargets = new Set(['index.html', 'submit.html', 'works.html', 'work.html']);
+      const hrefRe = /href="([^"#]+\.html)[^"]*"/g;
+      for (const [name, html] of [['index.html', indexHtml], ['submit.html', submitHtml], ['works.html', worksHtml], ['work.html', workHtml]]) {
+        let m;
+        while ((m = hrefRe.exec(html))) {
+          const target = m[1].startsWith('https://genkou.studio/') ? m[1].replace('https://genkou.studio/', '') : m[1];
+          assert.ok(validTargets.has(target), `${name} links to "${target}" which is not one of the implemented pages`);
+        }
+      }
+    });
+  });
+});

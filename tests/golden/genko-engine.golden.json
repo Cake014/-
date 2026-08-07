@@ -1,0 +1,3476 @@
+[
+  {
+    "sample": "「まあ、なんてこと。」と彼女は言った。（続く）\n〈引用〉です……。\n！？おどろいた。",
+    "opt": {
+      "charsPerLine": 20,
+      "linesPerPage": 20,
+      "cell": 28,
+      "gut": 10,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": false,
+      "tcy": true,
+      "showRuby": true,
+      "debug": false
+    },
+    "cols": [
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "「",
+                "src": 0,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ま",
+                "src": 1,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "あ",
+                "src": 2,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "、",
+                "src": 3,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "な",
+                "src": 4,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ん",
+                "src": 5,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "て",
+                "src": 6,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "こ",
+                "src": 7,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "と",
+                "src": 8,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 9,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "」",
+                "src": 10,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "と",
+                "src": 11,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "彼",
+                "src": 12,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "女",
+                "src": 13,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "は",
+                "src": 14,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "言",
+                "src": 15,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "っ",
+                "src": 16,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 17,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 18,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [
+          "行末禁則"
+        ],
+        "para": 0,
+        "srcEnd": null
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "（",
+                "src": 19,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "続",
+                "src": 20,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "く",
+                "src": 21,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "）",
+                "src": 22,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 23
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "〈",
+                "src": 24,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "引",
+                "src": 25,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "用",
+                "src": 26,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "〉",
+                "src": 27,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "で",
+                "src": 28,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "す",
+                "src": 29,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "…",
+                "src": 30,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "…",
+                "src": 31,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 32,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 1,
+        "srcEnd": 33
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "！",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "？",
+                "src": 35,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "お",
+                "src": 36,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ど",
+                "src": 37,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ろ",
+                "src": 38,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "い",
+                "src": 39,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 40,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 41,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 2,
+        "srcEnd": 42
+      }
+    ],
+    "metrics": {
+      "cell": 28,
+      "gut": 10,
+      "pitch": 38,
+      "gw": 42,
+      "gridW": 802,
+      "gridH": 560,
+      "fp": 15,
+      "frameW": 832,
+      "frameH": 590,
+      "mx": 31,
+      "mtop": 50,
+      "mbot": 39,
+      "half": 10,
+      "sheetW": 894,
+      "sheetH": 679
+    },
+    "html": "<div class=\"hanshin\" style=\"right:380px;width:42px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:17px;height:20px\"></div><div class=\"gbar\" style=\"top:437px;width:17px;height:6px\"></div></div><div class=\"col\" style=\"right:10px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:10px;top:0px\">「</div><div class=\"cel\" style=\"right:10px;top:28px\">ま</div><div class=\"cel\" style=\"right:10px;top:56px\">あ</div><div class=\"cel\" style=\"right:10px;top:84px\">、</div><div class=\"cel\" style=\"right:10px;top:112px\">な</div><div class=\"cel\" style=\"right:10px;top:140px\">ん</div><div class=\"cel\" style=\"right:10px;top:168px\">て</div><div class=\"cel\" style=\"right:10px;top:196px\">こ</div><div class=\"cel\" style=\"right:10px;top:224px\">と</div><div class=\"cel\" style=\"right:10px;top:252px\">。</div><div class=\"cel\" style=\"right:10px;top:280px\">」</div><div class=\"cel\" style=\"right:10px;top:308px\">と</div><div class=\"cel\" style=\"right:10px;top:336px\">彼</div><div class=\"cel\" style=\"right:10px;top:364px\">女</div><div class=\"cel\" style=\"right:10px;top:392px\">は</div><div class=\"cel\" style=\"right:10px;top:420px\">言</div><div class=\"cel\" style=\"right:10px;top:448px\">っ</div><div class=\"cel\" style=\"right:10px;top:476px\">た</div><div class=\"cel\" style=\"right:10px;top:504px\">。</div><div class=\"col\" style=\"right:48px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:48px;top:0px\">（</div><div class=\"cel\" style=\"right:48px;top:28px\">続</div><div class=\"cel\" style=\"right:48px;top:56px\">く</div><div class=\"cel\" style=\"right:48px;top:84px\">）</div><div class=\"col\" style=\"right:86px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:86px;top:0px\">〈</div><div class=\"cel\" style=\"right:86px;top:28px\">引</div><div class=\"cel\" style=\"right:86px;top:56px\">用</div><div class=\"cel\" style=\"right:86px;top:84px\">〉</div><div class=\"cel\" style=\"right:86px;top:112px\">で</div><div class=\"cel\" style=\"right:86px;top:140px\">す</div><div class=\"cel\" style=\"right:86px;top:168px\">…</div><div class=\"cel\" style=\"right:86px;top:196px\">…</div><div class=\"cel\" style=\"right:86px;top:224px\">。</div><div class=\"col\" style=\"right:124px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:124px;top:0px\">　</div><div class=\"cel\" style=\"right:124px;top:28px\">！</div><div class=\"cel\" style=\"right:124px;top:56px\">？</div><div class=\"cel\" style=\"right:124px;top:84px\">お</div><div class=\"cel\" style=\"right:124px;top:112px\">ど</div><div class=\"cel\" style=\"right:124px;top:140px\">ろ</div><div class=\"cel\" style=\"right:124px;top:168px\">い</div><div class=\"cel\" style=\"right:124px;top:196px\">た</div><div class=\"cel\" style=\"right:124px;top:224px\">。</div><div class=\"col\" style=\"right:162px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:200px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:238px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:276px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:314px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:352px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:432px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:470px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:508px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:546px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:584px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:622px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:660px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:698px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:736px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:774px;width:28px;height:560px\"></div>"
+  },
+  {
+    "sample": "「まあ、なんてこと。」と彼女は言った。（続く）\n〈引用〉です……。\n！？おどろいた。",
+    "opt": {
+      "charsPerLine": 40,
+      "linesPerPage": 30,
+      "cell": 14,
+      "gut": 5,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": true,
+      "tcy": true,
+      "showRuby": true,
+      "debug": false
+    },
+    "cols": [
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "「",
+                "src": 0,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ま",
+                "src": 1,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "あ",
+                "src": 2,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "、",
+                "src": 3,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "な",
+                "src": 4,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ん",
+                "src": 5,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "て",
+                "src": 6,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "こ",
+                "src": 7,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "と",
+                "src": 8,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 9,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "」",
+                "src": 10,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "と",
+                "src": 11,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "彼",
+                "src": 12,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "女",
+                "src": 13,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "は",
+                "src": 14,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "言",
+                "src": 15,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "っ",
+                "src": 16,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 17,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 18,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "（",
+                "src": 19,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "続",
+                "src": 20,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "く",
+                "src": 21,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "）",
+                "src": 22,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 23
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "〈",
+                "src": 24,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "引",
+                "src": 25,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "用",
+                "src": 26,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "〉",
+                "src": 27,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "で",
+                "src": 28,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "す",
+                "src": 29,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "…",
+                "src": 30,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "…",
+                "src": 31,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 32,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 1,
+        "srcEnd": 33
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "！",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "？",
+                "src": 35,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "お",
+                "src": 36,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ど",
+                "src": 37,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ろ",
+                "src": 38,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "い",
+                "src": 39,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 40,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 41,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 2,
+        "srcEnd": 42
+      }
+    ],
+    "metrics": {
+      "cell": 14,
+      "gut": 5,
+      "pitch": 19,
+      "gw": 21,
+      "gridW": 591,
+      "gridH": 560,
+      "fp": 8,
+      "frameW": 607,
+      "frameH": 576,
+      "mx": 15,
+      "mtop": 25,
+      "mbot": 20,
+      "half": 15,
+      "sheetW": 637,
+      "sheetH": 621
+    },
+    "html": "<div class=\"hanshin\" style=\"right:285px;width:21px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:9px;height:10px\"></div><div class=\"gbar\" style=\"top:437px;width:9px;height:3px\"></div></div><div class=\"col\" style=\"right:5px;width:14px;height:560px\"></div><div class=\"cel\" style=\"right:5px;top:0px\">「</div><div class=\"cel\" style=\"right:5px;top:14px\">ま</div><div class=\"cel\" style=\"right:5px;top:28px\">あ</div><div class=\"cel\" style=\"right:5px;top:42px\">、</div><div class=\"cel\" style=\"right:5px;top:56px\">な</div><div class=\"cel\" style=\"right:5px;top:70px\">ん</div><div class=\"cel\" style=\"right:5px;top:84px\">て</div><div class=\"cel\" style=\"right:5px;top:98px\">こ</div><div class=\"cel\" style=\"right:5px;top:112px\">と</div><div class=\"cel\" style=\"right:5px;top:126px\">。</div><div class=\"cel\" style=\"right:5px;top:140px\">」</div><div class=\"cel\" style=\"right:5px;top:154px\">と</div><div class=\"cel\" style=\"right:5px;top:168px\">彼</div><div class=\"cel\" style=\"right:5px;top:182px\">女</div><div class=\"cel\" style=\"right:5px;top:196px\">は</div><div class=\"cel\" style=\"right:5px;top:210px\">言</div><div class=\"cel\" style=\"right:5px;top:224px\">っ</div><div class=\"cel\" style=\"right:5px;top:238px\">た</div><div class=\"cel\" style=\"right:5px;top:252px\">。</div><div class=\"cel\" style=\"right:5px;top:266px\">（</div><div class=\"cel\" style=\"right:5px;top:280px\">続</div><div class=\"cel\" style=\"right:5px;top:294px\">く</div><div class=\"cel\" style=\"right:5px;top:308px\">）</div><div class=\"col\" style=\"right:24px;width:14px;height:560px\"></div><div class=\"cel\" style=\"right:24px;top:0px\">〈</div><div class=\"cel\" style=\"right:24px;top:14px\">引</div><div class=\"cel\" style=\"right:24px;top:28px\">用</div><div class=\"cel\" style=\"right:24px;top:42px\">〉</div><div class=\"cel\" style=\"right:24px;top:56px\">で</div><div class=\"cel\" style=\"right:24px;top:70px\">す</div><div class=\"cel\" style=\"right:24px;top:84px\">…</div><div class=\"cel\" style=\"right:24px;top:98px\">…</div><div class=\"cel\" style=\"right:24px;top:112px\">。</div><div class=\"col\" style=\"right:43px;width:14px;height:560px\"></div><div class=\"cel\" style=\"right:43px;top:0px\">　</div><div class=\"cel\" style=\"right:43px;top:14px\">！</div><div class=\"cel\" style=\"right:43px;top:28px\">？</div><div class=\"cel\" style=\"right:43px;top:42px\">お</div><div class=\"cel\" style=\"right:43px;top:56px\">ど</div><div class=\"cel\" style=\"right:43px;top:70px\">ろ</div><div class=\"cel\" style=\"right:43px;top:84px\">い</div><div class=\"cel\" style=\"right:43px;top:98px\">た</div><div class=\"cel\" style=\"right:43px;top:112px\">。</div><div class=\"col\" style=\"right:62px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:81px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:100px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:119px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:138px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:157px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:176px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:195px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:214px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:233px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:252px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:271px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:311px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:330px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:349px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:368px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:387px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:406px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:425px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:444px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:463px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:482px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:501px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:520px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:539px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:558px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:577px;width:14px;height:560px\"></div>"
+  },
+  {
+    "sample": "「まあ、なんてこと。」と彼女は言った。（続く）\n〈引用〉です……。\n！？おどろいた。",
+    "opt": {
+      "charsPerLine": 20,
+      "linesPerPage": 20,
+      "cell": 28,
+      "gut": 10,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": true,
+      "tcy": true,
+      "showRuby": true,
+      "debug": true
+    },
+    "cols": [
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "「",
+                "src": 0,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ま",
+                "src": 1,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "あ",
+                "src": 2,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "、",
+                "src": 3,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "な",
+                "src": 4,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ん",
+                "src": 5,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "て",
+                "src": 6,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "こ",
+                "src": 7,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "と",
+                "src": 8,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 9,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "」",
+                "src": 10,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "と",
+                "src": 11,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "彼",
+                "src": 12,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "女",
+                "src": 13,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "は",
+                "src": 14,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "言",
+                "src": 15,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "っ",
+                "src": 16,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 17,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 18,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [
+          "行末禁則"
+        ],
+        "para": 0,
+        "srcEnd": null
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "（",
+                "src": 19,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "続",
+                "src": 20,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "く",
+                "src": 21,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "）",
+                "src": 22,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 23
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "〈",
+                "src": 24,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "引",
+                "src": 25,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "用",
+                "src": 26,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "〉",
+                "src": 27,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "で",
+                "src": 28,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "す",
+                "src": 29,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "…",
+                "src": 30,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "…",
+                "src": 31,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 32,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 1,
+        "srcEnd": 33
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "！",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "？",
+                "src": 35,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "お",
+                "src": 36,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ど",
+                "src": 37,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ろ",
+                "src": 38,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "い",
+                "src": 39,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 40,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 41,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 2,
+        "srcEnd": 42
+      }
+    ],
+    "metrics": {
+      "cell": 28,
+      "gut": 10,
+      "pitch": 38,
+      "gw": 42,
+      "gridW": 802,
+      "gridH": 560,
+      "fp": 15,
+      "frameW": 832,
+      "frameH": 590,
+      "mx": 31,
+      "mtop": 50,
+      "mbot": 39,
+      "half": 10,
+      "sheetW": 894,
+      "sheetH": 679
+    },
+    "html": "<div class=\"hanshin\" style=\"right:380px;width:42px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:17px;height:20px\"></div><div class=\"gbar\" style=\"top:437px;width:17px;height:6px\"></div></div><div class=\"col\" style=\"right:10px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:10px;top:0px\">「</div><div class=\"cel\" style=\"right:10px;top:28px\">ま</div><div class=\"cel\" style=\"right:10px;top:56px\">あ</div><div class=\"cel\" style=\"right:10px;top:84px\">、</div><div class=\"cel\" style=\"right:10px;top:112px\">な</div><div class=\"cel\" style=\"right:10px;top:140px\">ん</div><div class=\"cel\" style=\"right:10px;top:168px\">て</div><div class=\"cel\" style=\"right:10px;top:196px\">こ</div><div class=\"cel\" style=\"right:10px;top:224px\">と</div><div class=\"cel\" style=\"right:10px;top:252px\">。</div><div class=\"cel\" style=\"right:10px;top:280px\">」</div><div class=\"cel\" style=\"right:10px;top:308px\">と</div><div class=\"cel\" style=\"right:10px;top:336px\">彼</div><div class=\"cel\" style=\"right:10px;top:364px\">女</div><div class=\"cel\" style=\"right:10px;top:392px\">は</div><div class=\"cel\" style=\"right:10px;top:420px\">言</div><div class=\"cel\" style=\"right:10px;top:448px\">っ</div><div class=\"cel\" style=\"right:10px;top:476px\">た</div><div class=\"cel\" style=\"right:10px;top:504px\">。</div><div class=\"col\" style=\"right:48px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:48px;top:0px\">（</div><div class=\"cel\" style=\"right:48px;top:28px\">続</div><div class=\"cel\" style=\"right:48px;top:56px\">く</div><div class=\"cel\" style=\"right:48px;top:84px\">）</div><div class=\"col\" style=\"right:86px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:86px;top:0px\">〈</div><div class=\"cel\" style=\"right:86px;top:28px\">引</div><div class=\"cel\" style=\"right:86px;top:56px\">用</div><div class=\"cel\" style=\"right:86px;top:84px\">〉</div><div class=\"cel\" style=\"right:86px;top:112px\">で</div><div class=\"cel\" style=\"right:86px;top:140px\">す</div><div class=\"cel\" style=\"right:86px;top:168px\">…</div><div class=\"cel\" style=\"right:86px;top:196px\">…</div><div class=\"cel\" style=\"right:86px;top:224px\">。</div><div class=\"col\" style=\"right:124px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:124px;top:0px\">　</div><div class=\"cel\" style=\"right:124px;top:28px\">！</div><div class=\"cel\" style=\"right:124px;top:56px\">？</div><div class=\"cel\" style=\"right:124px;top:84px\">お</div><div class=\"cel\" style=\"right:124px;top:112px\">ど</div><div class=\"cel\" style=\"right:124px;top:140px\">ろ</div><div class=\"cel\" style=\"right:124px;top:168px\">い</div><div class=\"cel\" style=\"right:124px;top:196px\">た</div><div class=\"cel\" style=\"right:124px;top:224px\">。</div><div class=\"col\" style=\"right:162px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:200px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:238px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:276px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:314px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:352px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:432px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:470px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:508px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:546px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:584px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:622px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:660px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:698px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:736px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:774px;width:28px;height:560px\"></div>"
+  },
+  {
+    "sample": "石畳《いしだたみ》を歩く《《彼女》》は25年ぶりに「原稿」を見た。\n｜親文字《おやもじ》の指定範囲テスト。",
+    "opt": {
+      "charsPerLine": 20,
+      "linesPerPage": 20,
+      "cell": 28,
+      "gut": 10,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": false,
+      "tcy": true,
+      "showRuby": true,
+      "debug": false
+    },
+    "cols": [
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 0,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "石",
+                "src": 0,
+                "rubyId": 1,
+                "grp": "r1",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "畳",
+                "src": 1,
+                "rubyId": 1,
+                "grp": "r1",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "を",
+                "src": 9,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "歩",
+                "src": 10,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "く",
+                "src": 11,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "彼",
+                "src": 14,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": true,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "女",
+                "src": 15,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": true,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "は",
+                "src": 18,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "25",
+                "src": 19,
+                "rubyId": null,
+                "grp": null,
+                "tcy": true,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "年",
+                "src": 21,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ぶ",
+                "src": 22,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "り",
+                "src": 23,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "に",
+                "src": 24,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "「",
+                "src": 25,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "原",
+                "src": 26,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "稿",
+                "src": 27,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "」",
+                "src": 28,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "を",
+                "src": 29,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "見",
+                "src": 30,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": null
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 31,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 32,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 33
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "親",
+                "src": 35,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "文",
+                "src": 36,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "字",
+                "src": 37,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "の",
+                "src": 44,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "指",
+                "src": 45,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "定",
+                "src": 46,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "範",
+                "src": 47,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "囲",
+                "src": 48,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "テ",
+                "src": 49,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ス",
+                "src": 50,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ト",
+                "src": 51,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 52,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 1,
+        "srcEnd": 53
+      }
+    ],
+    "metrics": {
+      "cell": 28,
+      "gut": 10,
+      "pitch": 38,
+      "gw": 42,
+      "gridW": 802,
+      "gridH": 560,
+      "fp": 15,
+      "frameW": 832,
+      "frameH": 590,
+      "mx": 31,
+      "mtop": 50,
+      "mbot": 39,
+      "half": 10,
+      "sheetW": 894,
+      "sheetH": 679
+    },
+    "html": "<div class=\"hanshin\" style=\"right:380px;width:42px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:17px;height:20px\"></div><div class=\"gbar\" style=\"top:437px;width:17px;height:6px\"></div></div><div class=\"col\" style=\"right:10px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:10px;top:0px\">　</div><div class=\"cel\" style=\"right:10px;top:28px\">石</div><div class=\"cel\" style=\"right:10px;top:56px\">畳</div><div class=\"cel\" style=\"right:10px;top:84px\">を</div><div class=\"cel\" style=\"right:10px;top:112px\">歩</div><div class=\"cel\" style=\"right:10px;top:140px\">く</div><div class=\"cel\" style=\"right:10px;top:168px\">彼</div><div class=\"cel\" style=\"right:10px;top:196px\">女</div><div class=\"cel\" style=\"right:10px;top:224px\">は</div><div class=\"cel tcy\" style=\"right:10px;top:252px\">25</div><div class=\"cel\" style=\"right:10px;top:280px\">年</div><div class=\"cel\" style=\"right:10px;top:308px\">ぶ</div><div class=\"cel\" style=\"right:10px;top:336px\">り</div><div class=\"cel\" style=\"right:10px;top:364px\">に</div><div class=\"cel\" style=\"right:10px;top:392px\">「</div><div class=\"cel\" style=\"right:10px;top:420px\">原</div><div class=\"cel\" style=\"right:10px;top:448px\">稿</div><div class=\"cel\" style=\"right:10px;top:476px\">」</div><div class=\"cel\" style=\"right:10px;top:504px\">を</div><div class=\"cel\" style=\"right:10px;top:532px\">見</div><div class=\"rubystrip\" style=\"right:0px;top:28.00px;width:10px;height:56.00px\"><span style=\"top:0.80px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">い</span><span style=\"top:12.00px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">し</span><span style=\"top:23.20px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">だ</span><span style=\"top:34.40px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">た</span><span style=\"top:45.60px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">み</span></div><div class=\"bouten\" style=\"right:0px;top:168px;width:10px;height:28px\"><i style=\"width:4px;height:4px\"></i></div><div class=\"bouten\" style=\"right:0px;top:196px;width:10px;height:28px\"><i style=\"width:4px;height:4px\"></i></div><div class=\"col\" style=\"right:48px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:48px;top:0px\">た</div><div class=\"cel\" style=\"right:48px;top:28px\">。</div><div class=\"col\" style=\"right:86px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:86px;top:0px\">　</div><div class=\"cel\" style=\"right:86px;top:28px\">親</div><div class=\"cel\" style=\"right:86px;top:56px\">文</div><div class=\"cel\" style=\"right:86px;top:84px\">字</div><div class=\"cel\" style=\"right:86px;top:112px\">の</div><div class=\"cel\" style=\"right:86px;top:140px\">指</div><div class=\"cel\" style=\"right:86px;top:168px\">定</div><div class=\"cel\" style=\"right:86px;top:196px\">範</div><div class=\"cel\" style=\"right:86px;top:224px\">囲</div><div class=\"cel\" style=\"right:86px;top:252px\">テ</div><div class=\"cel\" style=\"right:86px;top:280px\">ス</div><div class=\"cel\" style=\"right:86px;top:308px\">ト</div><div class=\"cel\" style=\"right:86px;top:336px\">。</div><div class=\"rubystrip\" style=\"right:76px;top:28.00px;width:10px;height:84.00px\"><span style=\"top:5.70px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">お</span><span style=\"top:26.70px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">や</span><span style=\"top:47.70px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">も</span><span style=\"top:68.70px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">じ</span></div><div class=\"col\" style=\"right:124px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:162px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:200px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:238px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:276px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:314px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:352px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:432px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:470px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:508px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:546px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:584px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:622px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:660px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:698px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:736px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:774px;width:28px;height:560px\"></div>"
+  },
+  {
+    "sample": "石畳《いしだたみ》を歩く《《彼女》》は25年ぶりに「原稿」を見た。\n｜親文字《おやもじ》の指定範囲テスト。",
+    "opt": {
+      "charsPerLine": 40,
+      "linesPerPage": 30,
+      "cell": 14,
+      "gut": 5,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": true,
+      "tcy": true,
+      "showRuby": true,
+      "debug": false
+    },
+    "cols": [
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 0,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "石",
+                "src": 0,
+                "rubyId": 1,
+                "grp": "r1",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "畳",
+                "src": 1,
+                "rubyId": 1,
+                "grp": "r1",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "を",
+                "src": 9,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "歩",
+                "src": 10,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "く",
+                "src": 11,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "彼",
+                "src": 14,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": true,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "女",
+                "src": 15,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": true,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "は",
+                "src": 18,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "25",
+                "src": 19,
+                "rubyId": null,
+                "grp": null,
+                "tcy": true,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "年",
+                "src": 21,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ぶ",
+                "src": 22,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "り",
+                "src": 23,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "に",
+                "src": 24,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "「",
+                "src": 25,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "原",
+                "src": 26,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "稿",
+                "src": 27,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "」",
+                "src": 28,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "を",
+                "src": 29,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "見",
+                "src": 30,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 31,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 32,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 33
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "親",
+                "src": 35,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "文",
+                "src": 36,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "字",
+                "src": 37,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "の",
+                "src": 44,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "指",
+                "src": 45,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "定",
+                "src": 46,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "範",
+                "src": 47,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "囲",
+                "src": 48,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "テ",
+                "src": 49,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ス",
+                "src": 50,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ト",
+                "src": 51,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 52,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 1,
+        "srcEnd": 53
+      }
+    ],
+    "metrics": {
+      "cell": 14,
+      "gut": 5,
+      "pitch": 19,
+      "gw": 21,
+      "gridW": 591,
+      "gridH": 560,
+      "fp": 8,
+      "frameW": 607,
+      "frameH": 576,
+      "mx": 15,
+      "mtop": 25,
+      "mbot": 20,
+      "half": 15,
+      "sheetW": 637,
+      "sheetH": 621
+    },
+    "html": "<div class=\"hanshin\" style=\"right:285px;width:21px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:9px;height:10px\"></div><div class=\"gbar\" style=\"top:437px;width:9px;height:3px\"></div></div><div class=\"col\" style=\"right:5px;width:14px;height:560px\"></div><div class=\"cel\" style=\"right:5px;top:0px\">　</div><div class=\"cel\" style=\"right:5px;top:14px\">石</div><div class=\"cel\" style=\"right:5px;top:28px\">畳</div><div class=\"cel\" style=\"right:5px;top:42px\">を</div><div class=\"cel\" style=\"right:5px;top:56px\">歩</div><div class=\"cel\" style=\"right:5px;top:70px\">く</div><div class=\"cel\" style=\"right:5px;top:84px\">彼</div><div class=\"cel\" style=\"right:5px;top:98px\">女</div><div class=\"cel\" style=\"right:5px;top:112px\">は</div><div class=\"cel tcy\" style=\"right:5px;top:126px\">25</div><div class=\"cel\" style=\"right:5px;top:140px\">年</div><div class=\"cel\" style=\"right:5px;top:154px\">ぶ</div><div class=\"cel\" style=\"right:5px;top:168px\">り</div><div class=\"cel\" style=\"right:5px;top:182px\">に</div><div class=\"cel\" style=\"right:5px;top:196px\">「</div><div class=\"cel\" style=\"right:5px;top:210px\">原</div><div class=\"cel\" style=\"right:5px;top:224px\">稿</div><div class=\"cel\" style=\"right:5px;top:238px\">」</div><div class=\"cel\" style=\"right:5px;top:252px\">を</div><div class=\"cel\" style=\"right:5px;top:266px\">見</div><div class=\"cel\" style=\"right:5px;top:280px\">た</div><div class=\"cel\" style=\"right:5px;top:294px\">。</div><div class=\"rubystrip\" style=\"right:0px;top:14.00px;width:5px;height:28.00px\"><span style=\"top:0.30px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">い</span><span style=\"top:5.90px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">し</span><span style=\"top:11.50px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">だ</span><span style=\"top:17.10px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">た</span><span style=\"top:22.70px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">み</span></div><div class=\"bouten\" style=\"right:0px;top:84px;width:5px;height:14px\"><i style=\"width:2px;height:2px\"></i></div><div class=\"bouten\" style=\"right:0px;top:98px;width:5px;height:14px\"><i style=\"width:2px;height:2px\"></i></div><div class=\"col\" style=\"right:24px;width:14px;height:560px\"></div><div class=\"cel\" style=\"right:24px;top:0px\">　</div><div class=\"cel\" style=\"right:24px;top:14px\">親</div><div class=\"cel\" style=\"right:24px;top:28px\">文</div><div class=\"cel\" style=\"right:24px;top:42px\">字</div><div class=\"cel\" style=\"right:24px;top:56px\">の</div><div class=\"cel\" style=\"right:24px;top:70px\">指</div><div class=\"cel\" style=\"right:24px;top:84px\">定</div><div class=\"cel\" style=\"right:24px;top:98px\">範</div><div class=\"cel\" style=\"right:24px;top:112px\">囲</div><div class=\"cel\" style=\"right:24px;top:126px\">テ</div><div class=\"cel\" style=\"right:24px;top:140px\">ス</div><div class=\"cel\" style=\"right:24px;top:154px\">ト</div><div class=\"cel\" style=\"right:24px;top:168px\">。</div><div class=\"rubystrip\" style=\"right:19px;top:14.00px;width:5px;height:42.00px\"><span style=\"top:2.75px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">お</span><span style=\"top:13.25px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">や</span><span style=\"top:23.75px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">も</span><span style=\"top:34.25px;left:0.00px;width:5.00px;height:5.00px;font-size:5.00px;line-height:5.00px\">じ</span></div><div class=\"col\" style=\"right:43px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:62px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:81px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:100px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:119px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:138px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:157px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:176px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:195px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:214px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:233px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:252px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:271px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:311px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:330px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:349px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:368px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:387px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:406px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:425px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:444px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:463px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:482px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:501px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:520px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:539px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:558px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:577px;width:14px;height:560px\"></div>"
+  },
+  {
+    "sample": "石畳《いしだたみ》を歩く《《彼女》》は25年ぶりに「原稿」を見た。\n｜親文字《おやもじ》の指定範囲テスト。",
+    "opt": {
+      "charsPerLine": 20,
+      "linesPerPage": 20,
+      "cell": 28,
+      "gut": 10,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": true,
+      "tcy": true,
+      "showRuby": true,
+      "debug": true
+    },
+    "cols": [
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 0,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "石",
+                "src": 0,
+                "rubyId": 1,
+                "grp": "r1",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "畳",
+                "src": 1,
+                "rubyId": 1,
+                "grp": "r1",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "を",
+                "src": 9,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "歩",
+                "src": 10,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "く",
+                "src": 11,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "彼",
+                "src": 14,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": true,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "女",
+                "src": 15,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": true,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "は",
+                "src": 18,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "25",
+                "src": 19,
+                "rubyId": null,
+                "grp": null,
+                "tcy": true,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "年",
+                "src": 21,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ぶ",
+                "src": 22,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "り",
+                "src": 23,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "に",
+                "src": 24,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "「",
+                "src": 25,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "原",
+                "src": 26,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "稿",
+                "src": 27,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "」",
+                "src": 28,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "を",
+                "src": 29,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "見",
+                "src": 30,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": null
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "た",
+                "src": 31,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 32,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 33
+      },
+      {
+        "slots": [
+          {
+            "cells": [
+              {
+                "ch": "　",
+                "src": 34,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": true
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "親",
+                "src": 35,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "文",
+                "src": 36,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "字",
+                "src": 37,
+                "rubyId": 2,
+                "grp": "r2",
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "の",
+                "src": 44,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "指",
+                "src": 45,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "定",
+                "src": 46,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "範",
+                "src": 47,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "囲",
+                "src": 48,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "テ",
+                "src": 49,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ス",
+                "src": 50,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "ト",
+                "src": 51,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "ch": "。",
+                "src": 52,
+                "rubyId": null,
+                "grp": null,
+                "tcy": false,
+                "bouten": false,
+                "virtual": false
+              }
+            ]
+          }
+        ],
+        "hang": null,
+        "notes": [],
+        "para": 1,
+        "srcEnd": 53
+      }
+    ],
+    "metrics": {
+      "cell": 28,
+      "gut": 10,
+      "pitch": 38,
+      "gw": 42,
+      "gridW": 802,
+      "gridH": 560,
+      "fp": 15,
+      "frameW": 832,
+      "frameH": 590,
+      "mx": 31,
+      "mtop": 50,
+      "mbot": 39,
+      "half": 10,
+      "sheetW": 894,
+      "sheetH": 679
+    },
+    "html": "<div class=\"hanshin\" style=\"right:380px;width:42px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:17px;height:20px\"></div><div class=\"gbar\" style=\"top:437px;width:17px;height:6px\"></div></div><div class=\"col\" style=\"right:10px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:10px;top:0px\">　</div><div class=\"cel\" style=\"right:10px;top:28px\">石</div><div class=\"cel\" style=\"right:10px;top:56px\">畳</div><div class=\"cel\" style=\"right:10px;top:84px\">を</div><div class=\"cel\" style=\"right:10px;top:112px\">歩</div><div class=\"cel\" style=\"right:10px;top:140px\">く</div><div class=\"cel\" style=\"right:10px;top:168px\">彼</div><div class=\"cel\" style=\"right:10px;top:196px\">女</div><div class=\"cel\" style=\"right:10px;top:224px\">は</div><div class=\"cel tcy\" style=\"right:10px;top:252px\">25</div><div class=\"cel\" style=\"right:10px;top:280px\">年</div><div class=\"cel\" style=\"right:10px;top:308px\">ぶ</div><div class=\"cel\" style=\"right:10px;top:336px\">り</div><div class=\"cel\" style=\"right:10px;top:364px\">に</div><div class=\"cel\" style=\"right:10px;top:392px\">「</div><div class=\"cel\" style=\"right:10px;top:420px\">原</div><div class=\"cel\" style=\"right:10px;top:448px\">稿</div><div class=\"cel\" style=\"right:10px;top:476px\">」</div><div class=\"cel\" style=\"right:10px;top:504px\">を</div><div class=\"cel\" style=\"right:10px;top:532px\">見</div><div class=\"rubystrip\" style=\"right:0px;top:28.00px;width:10px;height:56.00px\"><span style=\"top:0.80px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">い</span><span style=\"top:12.00px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">し</span><span style=\"top:23.20px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">だ</span><span style=\"top:34.40px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">た</span><span style=\"top:45.60px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">み</span></div><div class=\"bouten\" style=\"right:0px;top:168px;width:10px;height:28px\"><i style=\"width:4px;height:4px\"></i></div><div class=\"bouten\" style=\"right:0px;top:196px;width:10px;height:28px\"><i style=\"width:4px;height:4px\"></i></div><div class=\"col\" style=\"right:48px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:48px;top:0px\">た</div><div class=\"cel\" style=\"right:48px;top:28px\">。</div><div class=\"col\" style=\"right:86px;width:28px;height:560px\"></div><div class=\"cel\" style=\"right:86px;top:0px\">　</div><div class=\"cel\" style=\"right:86px;top:28px\">親</div><div class=\"cel\" style=\"right:86px;top:56px\">文</div><div class=\"cel\" style=\"right:86px;top:84px\">字</div><div class=\"cel\" style=\"right:86px;top:112px\">の</div><div class=\"cel\" style=\"right:86px;top:140px\">指</div><div class=\"cel\" style=\"right:86px;top:168px\">定</div><div class=\"cel\" style=\"right:86px;top:196px\">範</div><div class=\"cel\" style=\"right:86px;top:224px\">囲</div><div class=\"cel\" style=\"right:86px;top:252px\">テ</div><div class=\"cel\" style=\"right:86px;top:280px\">ス</div><div class=\"cel\" style=\"right:86px;top:308px\">ト</div><div class=\"cel\" style=\"right:86px;top:336px\">。</div><div class=\"rubystrip\" style=\"right:76px;top:28.00px;width:10px;height:84.00px\"><span style=\"top:5.70px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">お</span><span style=\"top:26.70px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">や</span><span style=\"top:47.70px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">も</span><span style=\"top:68.70px;left:0.20px;width:9.60px;height:9.60px;font-size:9.60px;line-height:9.60px\">じ</span></div><div class=\"col\" style=\"right:124px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:162px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:200px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:238px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:276px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:314px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:352px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:432px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:470px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:508px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:546px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:584px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:622px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:660px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:698px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:736px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:774px;width:28px;height:560px\"></div>"
+  },
+  {
+    "sample": "",
+    "opt": {
+      "charsPerLine": 20,
+      "linesPerPage": 20,
+      "cell": 28,
+      "gut": 10,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": false,
+      "tcy": true,
+      "showRuby": true,
+      "debug": false
+    },
+    "cols": [
+      {
+        "slots": [],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 0
+      }
+    ],
+    "metrics": {
+      "cell": 28,
+      "gut": 10,
+      "pitch": 38,
+      "gw": 42,
+      "gridW": 802,
+      "gridH": 560,
+      "fp": 15,
+      "frameW": 832,
+      "frameH": 590,
+      "mx": 31,
+      "mtop": 50,
+      "mbot": 39,
+      "half": 10,
+      "sheetW": 894,
+      "sheetH": 679
+    },
+    "html": "<div class=\"hanshin\" style=\"right:380px;width:42px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:17px;height:20px\"></div><div class=\"gbar\" style=\"top:437px;width:17px;height:6px\"></div></div><div class=\"col\" style=\"right:10px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:48px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:86px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:124px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:162px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:200px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:238px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:276px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:314px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:352px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:432px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:470px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:508px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:546px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:584px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:622px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:660px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:698px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:736px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:774px;width:28px;height:560px\"></div>"
+  },
+  {
+    "sample": "",
+    "opt": {
+      "charsPerLine": 40,
+      "linesPerPage": 30,
+      "cell": 14,
+      "gut": 5,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": true,
+      "tcy": true,
+      "showRuby": true,
+      "debug": false
+    },
+    "cols": [
+      {
+        "slots": [],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 0
+      }
+    ],
+    "metrics": {
+      "cell": 14,
+      "gut": 5,
+      "pitch": 19,
+      "gw": 21,
+      "gridW": 591,
+      "gridH": 560,
+      "fp": 8,
+      "frameW": 607,
+      "frameH": 576,
+      "mx": 15,
+      "mtop": 25,
+      "mbot": 20,
+      "half": 15,
+      "sheetW": 637,
+      "sheetH": 621
+    },
+    "html": "<div class=\"hanshin\" style=\"right:285px;width:21px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:9px;height:10px\"></div><div class=\"gbar\" style=\"top:437px;width:9px;height:3px\"></div></div><div class=\"col\" style=\"right:5px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:24px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:43px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:62px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:81px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:100px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:119px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:138px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:157px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:176px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:195px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:214px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:233px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:252px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:271px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:311px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:330px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:349px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:368px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:387px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:406px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:425px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:444px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:463px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:482px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:501px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:520px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:539px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:558px;width:14px;height:560px\"></div><div class=\"col\" style=\"right:577px;width:14px;height:560px\"></div>"
+  },
+  {
+    "sample": "",
+    "opt": {
+      "charsPerLine": 20,
+      "linesPerPage": 20,
+      "cell": 28,
+      "gut": 10,
+      "hanshin": true,
+      "autoIndent": true,
+      "oikomi": true,
+      "oikomiAlways": false,
+      "burasage": true,
+      "tcy": true,
+      "showRuby": true,
+      "debug": true
+    },
+    "cols": [
+      {
+        "slots": [],
+        "hang": null,
+        "notes": [],
+        "para": 0,
+        "srcEnd": 0
+      }
+    ],
+    "metrics": {
+      "cell": 28,
+      "gut": 10,
+      "pitch": 38,
+      "gw": 42,
+      "gridW": 802,
+      "gridH": 560,
+      "fp": 15,
+      "frameW": 832,
+      "frameH": 590,
+      "mx": 31,
+      "mtop": 50,
+      "mbot": 39,
+      "half": 10,
+      "sheetW": 894,
+      "sheetH": 679
+    },
+    "html": "<div class=\"hanshin\" style=\"right:380px;width:42px;height:560px\"><div class=\"gyobi\" style=\"top:112px;width:17px;height:20px\"></div><div class=\"gbar\" style=\"top:437px;width:17px;height:6px\"></div></div><div class=\"col\" style=\"right:10px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:48px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:86px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:124px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:162px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:200px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:238px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:276px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:314px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:352px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:432px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:470px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:508px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:546px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:584px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:622px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:660px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:698px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:736px;width:28px;height:560px\"></div><div class=\"col\" style=\"right:774px;width:28px;height:560px\"></div>"
+  }
+]
