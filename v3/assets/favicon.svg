@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="玄稿">
+  <!-- 玄稿のブランドカラー（css/genkou.css の --bg-deep / --accent と同じ値） -->
+  <rect width="64" height="64" rx="12" fill="hsl(30, 8%, 6%)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="10.5" fill="none"
+        stroke="hsl(35, 40%, 38%)" stroke-width="2"/>
+  <text x="32" y="33" text-anchor="middle" dominant-baseline="central"
+        font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif"
+        font-size="42" font-weight="700" fill="hsl(42, 72%, 58%)">玄</text>
+</svg>

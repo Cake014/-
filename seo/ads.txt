@@ -1,7 +1,19 @@
 # ads.txt — Authorized Digital Sellers
 # https://iabtechlab.com/ads-txt/
 #
-# サイト運営者向け：AdSense審査通過後、実際のパブリッシャーIDに書き換えてください。
-# pub-0000000000000000 の部分を、AdSenseアカウントの「お客様のパブリッシャー ID」
-# （ca-pub-XXXXXXXXXXXXXXXX の ca- を除いた部分）に置き換えます。
+# ■ このファイルは、下の pub-… を実IDに書き換えるまで公開されません。
+#   デプロイ工程（.github/workflows/deploy-pages.yml）が pub-0000000000000000 を
+#   検出した場合、_site へコピーせずに読み飛ばします。
+#
+#   理由: 存在しないパブリッシャーIDを書いた ads.txt を公開すると、
+#   「不正な ads.txt」として扱われます。広告を出していない段階では、
+#   ファイルが無いことが正常な状態です。
+#
+# ■ 有効化の手順
+#   AdSense 審査に通ったら、AdSense管理画面の「お客様のパブリッシャー ID」
+#   （ca-pub-XXXXXXXXXXXXXXXX の ca- を除いた部分）で下の行を書き換え、
+#   あわせて v3/js/genko-config.js の GENKO_ADSENSE_CLIENT を設定します。
+#
+#   なお AdSense の審査には、プライバシーポリシー・運営者情報・問い合わせ先の
+#   掲載が必要です（/privacy.html /about.html）。
 google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

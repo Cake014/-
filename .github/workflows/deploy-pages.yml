@@ -58,8 +58,18 @@ jobs:
           # v3 の中身をサイトルートへ。css/ js/ の階層をそのまま維持することが要点。
           cp -R v3/. _site/
 
-          # クローラー・広告関連はサイトルート直下に無いと機能しない
-          cp seo/ads.txt seo/robots.txt seo/sitemap.xml _site/
+          # クローラー関連はサイトルート直下に無いと機能しない
+          cp seo/robots.txt seo/sitemap.xml _site/
+
+          # ads.txt は実パブリッシャーIDが入るまで公開しない。
+          # プレースホルダ（pub-0000000000000000）のまま配信すると
+          # 「不正な ads.txt」として扱われる。広告を出していない段階では
+          # ファイルが無いのが正常な状態。
+          if grep -q 'pub-0000000000000000' seo/ads.txt; then
+            echo "ads.txt はプレースホルダのため公開しません（seo/ads.txt の手順を参照）"
+          else
+            cp seo/ads.txt _site/
+          fi
 
           # 独自ドメイン（genkou.studio）の維持
           if [ -f CNAME ]; then cp CNAME _site/; fi
@@ -101,7 +111,9 @@ jobs:
             js/genko-ads.js js/genko-analytics.js js/vendor/jszip.min.js \
             js/genko-library.js js/genko-aozora.js \
             js/genko-reading-support.js js/genko-shakyo.js \
-            ads.txt robots.txt sitemap.xml .nojekyll
+            favicon.ico assets/favicon.svg assets/apple-touch-icon.png \
+            assets/ogp-default.png \
+            robots.txt sitemap.xml .nojekyll
           do
             if [ ! -f "_site/$f" ]; then
               echo "::error::_site/$f が存在しません"
@@ -120,6 +132,58 @@ jobs:
             echo "::error::読書室の本文データまたは静的ページが蔵書数と一致しません"
             missing=1
           fi
+
+          # HTMLが参照するローカルの画像・CSS・JSが実在するかを総当たりで確かめる。
+          # 2026-09: 全6ページが assets/ogp-default.png を参照しているのに
+          # ファイルが存在せず、X・noteでのシェアカードが割れ続けていた。
+          # 参照だけ足してファイルを置き忘れる事故をここで止める。
+          node - <<'NODE'
+          const fs = require("fs"), path = require("path");
+          const root = "_site";
+          const pages = [];
+          (function walk(d){
+            for (const e of fs.readdirSync(d, { withFileTypes: true })){
+              const p = path.join(d, e.name);
+              if (e.isDirectory()) walk(p);
+              else if (e.name.endsWith(".html")) pages.push(p);
+            }
+          })(root);
+
+          const SITE = "https://genkou.studio";
+          // href/src に加えて og:image・twitter:image も見る。
+          // OGP画像は content= の絶対URLで書かれるので、href/src だけを見ていると
+          // 「全ページが参照しているのにファイルが無い」状態を素通りさせる。
+          const patterns = [
+            /(?:href|src)="([^"]+)"/g,
+            /<meta[^>]+(?:property|name)="(?:og:image|twitter:image)"[^>]+content="([^"]+)"/g
+          ];
+          let bad = 0, checked = 0;
+          for (const page of pages){
+            const html = fs.readFileSync(page, "utf8").replace(/<script\b[\s\S]*?<\/script>/gi, "");
+            for (const re of patterns){
+              re.lastIndex = 0;
+              let m;
+              while ((m = re.exec(html))){
+                let ref = m[1];
+                // 自サイトの絶対URLは、公開後に自分で404を踏むだけなので中身を確かめる
+                if (ref.startsWith(SITE)) ref = ref.slice(SITE.length) || "/";
+                else if (/^(https?:|mailto:|data:|#|\/\/)/.test(ref)) continue;
+                const clean = ref.split("#")[0].split("?")[0];
+                if (!clean) continue;
+                const target = clean.startsWith("/")
+                  ? path.join(root, clean)
+                  : path.join(path.dirname(page), clean);
+                checked++;
+                if (!fs.existsSync(target)){
+                  console.log(`::error::${page} が参照する ${ref} が存在しません`);
+                  bad++;
+                }
+              }
+            }
+          }
+          if (bad) process.exit(1);
+          console.log(`参照検査OK（${pages.length}ページ / ${checked}参照）`);
+          NODE
 
           [ "$missing" -eq 0 ] || exit 1
           echo "配置検証OK"

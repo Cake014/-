@@ -1283,6 +1283,20 @@ describe('Tier 6: Ad Monetization Phase (Reading Pages, Persistence, Ads, SEO, A
     it('T6.4.4: ads.txt exists in the IAB format', () => {
       assert.ok(/^[^\n#][\s\S]*,\s*(DIRECT|RESELLER)/m.test(adsTxt.split('\n').filter(l => l && !l.startsWith('#')).join('\n')));
     });
+
+    // 2026-09: プレースホルダIDのままの ads.txt が本番で配信されていた。
+    // 実在しないパブリッシャーIDを書いた ads.txt は「不正」として扱われるため、
+    // 広告を出していない段階ではファイルが無いのが正しい状態。
+    it('T6.4.5: プレースホルダのままの ads.txt は公開されない', () => {
+      const wf = readIfExists('.github/workflows/deploy-pages.yml');
+      assert.ok(/pub-0000000000000000/.test(wf),
+        'デプロイ工程がプレースホルダIDを検査していない');
+      assert.ok(!/cp seo\/ads\.txt seo\/robots\.txt/.test(wf),
+        'ads.txt が無条件でコピーされている');
+      // 実IDに書き換えれば自動で公開される導線になっていること
+      assert.ok(/cp seo\/ads\.txt _site\//.test(wf),
+        '実IDを入れても公開されない構成になっている');
+    });
   });
 
   describe('F6.5: アクセス解析（GA4）— 未設定時は無効、設定時のみ自動page_viewを送らない設計', () => {
@@ -1757,8 +1771,12 @@ describe('Tier 9: Deployment Layout Integrity (GitHub Pages)', () => {
     });
 
     it('T9.2.2: サイトルート直下に置く必要があるファイルを配置している', () => {
-      assert.ok(/cp seo\/ads\.txt seo\/robots\.txt seo\/sitemap\.xml _site\//.test(wf),
-        'ads.txt / robots.txt / sitemap.xml はサイトルート直下でないと機能しない');
+      assert.ok(/cp seo\/robots\.txt seo\/sitemap\.xml _site\//.test(wf),
+        'robots.txt / sitemap.xml はサイトルート直下でないと機能しない');
+      // ads.txt も同じくルート直下だが、実パブリッシャーIDが入るまでは
+      // 配信しない（T6.4.5）。条件付きのコピー経路があることを確かめる。
+      assert.ok(/cp seo\/ads\.txt _site\//.test(wf),
+        'ads.txt をルート直下へ配置する経路が無い');
       assert.ok(/cp CNAME _site\//.test(wf), '独自ドメイン維持のため CNAME を含めること');
       assert.ok(/touch _site\/\.nojekyll/.test(wf), 'Jekyll の加工を無効化すること');
     });
@@ -2224,6 +2242,40 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
    *
    * 同じ壊れ方を二度させないための検査をここに置く。
    * ------------------------------------------------------------------ */
+  describe('F10.7: 共有と識別のためのアセット', () => {
+    // 2026-09: 全6ページが og:image に assets/ogp-default.png を指していたが
+    // ファイルが存在せず、X・note でのシェアカードが割れ続けていた。
+    // 集客の主軸が note/X からの拡散である以上、ここが欠けると入口が塞がる。
+    it('T10.7.1: OGP画像とファビコンが実在する', () => {
+      for (const rel of ['v3/assets/ogp-default.png', 'v3/assets/favicon.svg',
+                         'v3/assets/apple-touch-icon.png', 'v3/favicon.ico']) {
+        const f = getPath(rel);
+        assert.ok(fs.existsSync(f), `${rel} が無い`);
+        assert.ok(fs.statSync(f).size > 500, `${rel} が中身の無いファイルになっている`);
+      }
+    });
+
+    it('T10.7.2: 全ページが OGP画像とファビコンを宣言している', () => {
+      const pages = fs.readdirSync(getPath('v3')).filter(f => f.endsWith('.html'));
+      assert.ok(pages.length >= 6, 'ページ数が想定より少ない');
+      for (const name of pages) {
+        const html = readIfExists('v3/' + name);
+        assert.ok(/og:image"[^>]*content="[^"]+"/.test(html), `${name} に og:image が無い`);
+        assert.ok(/rel="icon"/.test(html), `${name} にファビコンの宣言が無い`);
+        assert.ok(/rel="apple-touch-icon"/.test(html), `${name} に apple-touch-icon が無い`);
+      }
+    });
+
+    it('T10.7.3: デプロイ工程がHTMLの参照先の実在を検査する', () => {
+      const wf = readIfExists('.github/workflows/deploy-pages.yml');
+      // href/src だけでは og:image（content= の絶対URL）を見逃す
+      assert.ok(/og:image\|twitter:image/.test(wf),
+        'OGP画像の実在検査が入っていない（href/src だけでは検出できない）');
+      assert.ok(/assets\/ogp-default\.png/.test(wf),
+        '配置検証にOGP画像が含まれていない');
+    });
+  });
+
   describe('F10.6: 本文の同梱と静的ページ生成', () => {
     const dataDir = getPath('v3/data/works');
 
