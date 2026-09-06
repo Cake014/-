@@ -6,6 +6,7 @@
 <title id="page-title">作品を読む — 玄稿 GENKOU</title>
 <meta name="description" id="meta-description" content="玄稿（GENKOU）は純文学・戯曲・随筆など玄人向けジャンルに特化した無料の縦書き文学投稿プラットフォームです。">
 <link rel="canonical" id="canonical-link" href="https://genkou.studio/work.html">
+<meta name="robots" content="noindex,follow">
 
 <!-- OGP: 詳細情報はJSで取得後に上書きされます（クローラーがJSを実行しない場合はこの既定値が使われます） -->
 <meta property="og:type" content="article">
@@ -31,14 +32,63 @@
   <a href="index.html" class="brand-logo">玄稿 <small>GENKOU</small></a>
   <nav class="header-nav">
     <a href="library.html" class="nav-link">読書室</a>
-    <a href="works.html" class="nav-link">作品一覧</a>
-    <a href="submit.html" class="nav-link">作品投稿</a>
     <a href="index.html" class="nav-link">エディタ</a>
   </nav>
 </header>
 
 <main class="container" style="padding-top:2rem; padding-bottom:2rem;">
-  <div id="state-loading" class="card" role="status">
+
+  <!-- ================================================================
+       投稿プラットフォームの凍結（2026-09-06）
+
+       開発者向けの文言（「バックエンド未設定です。SETUP.md を参照」）が
+       一般来訪者に見えていた。また、機能そのものを開けたままにしておくと
+       次の未解決の問題を利用者に押し付けることになる。
+
+         1. 多くの文学賞は「未発表作品」を応募条件にしており、ここで公開すると
+            応募資格を失う可能性がある。「賞に出せる原稿を書く」ことと
+            「ここで公開する」ことが同じ導線に同居していた
+         2. アカウントが無いため、投稿者が自作を修正することも取り下げることも
+            できない（RLSに update / delete のポリシーが無い）
+         3. 利用規約・プライバシーポリシーが存在しないまま同意を求めていた
+         4. 認証・レート制限・事前審査が無く、匿名で無制限に投稿できる
+
+       これらが解けるまで受付を止める。コードとスキーマは残してあるので、
+       js/genko-config.js に接続情報を入れれば動く状態には戻せる。
+       ただし戻す前に上記1〜4を解消すること。
+       ================================================================ -->
+  <h1>作品を読む</h1>
+
+  <section class="card" id="freeze-notice" style="margin-bottom:2rem;" role="status">
+    <h2 style="margin-top:0;">作品ページは現在公開していません</h2>
+    <p style="line-height:1.9;">作品の投稿受付を停止しているため、閲覧できる作品がありません。</p>
+
+    <h2 style="font-size:1rem; margin:1.5rem 0 .5rem;">なぜ止めているか</h2>
+    <ol style="line-height:1.95; padding-left:1.3rem; margin:0;">
+      <li><strong>文学賞の「未発表」要件と両立していないため。</strong>
+        多くの新人賞は未発表作品であることを応募条件にしており、賞によっては
+        Web上での公開を発表済みとみなします。玄稿は「文学賞にそのまま出せる原稿」を
+        書くための道具です。その原稿をここで公開した結果、応募できなくなるのでは
+        本末転倒になります。非公開での保管や、落選後に公開する仕組みを用意してから
+        開きます。</li>
+      <li><strong>投稿者ご自身が作品を直せない・取り下げられないため。</strong>
+        アカウントの仕組みがまだなく、いま受け付けると誤字ひとつ直せません。
+        他人の著作物をお預かりする以上、この状態で受け付けるべきではないと判断しました。</li>
+      <li><strong>利用規約とプライバシーポリシーが未整備のため。</strong>
+        内容の定まっていない規約への同意を求めることはできません。</li>
+    </ol>
+
+    <h2 style="font-size:1rem; margin:1.5rem 0 .5rem;">いま使えるもの</h2>
+    <p style="line-height:1.9; margin-bottom:1.25rem;">
+      執筆機能と読書室は制限なくお使いいただけます。書いた原稿は
+      原稿用紙PDF・応募用PDF（A4縦）・Word・テキストで書き出せます。
+    </p>
+    <p>
+      <a href="index.html" class="btn btn-primary">エディタで書く</a>
+      <a href="library.html" class="btn btn-secondary" style="margin-left:.5rem;">読書室で読む</a>
+    </p>
+  </section>
+  <div id="state-loading" class="card" role="status" data-frozen-hide>
     <p>作品を読み込んでいます…</p>
   </div>
 
@@ -100,6 +150,14 @@ import { parseSource, layout, metrics, gridInnerHtml, paginate, splitChapters, d
 import { loadAdSlot } from "./js/genko-ads.js";
 import { trackPageview } from "./js/genko-analytics.js";
 
+/* 投稿・閲覧の凍結（js/genko-config.js の GENKO_SUBMISSIONS_FROZEN）。
+   凍結中は告知だけを残し、フォーム・一覧・バックエンド接続をすべて止める。
+   スクリプトを走らせると「バックエンド未設定です（サイト運営者向け：…）」という
+   開発者向けの文言が一般来訪者に出てしまうため、入口で打ち切る。 */
+if (window.GENKO_SUBMISSIONS_FROZEN){
+  for (const el of document.querySelectorAll("[data-frozen-hide]")) el.hidden = true;
+} else {
+
 const GENRE_LABELS = {}; // 予備（現状ジャンル文字列をそのまま表示）
 
 function qs(name){
@@ -135,7 +193,7 @@ async function main(){
   }
   if (!backend.isConfigured()){
     elLoading.style.display = "none";
-    document.getElementById("error-message").textContent = "バックエンド未設定です（サイト運営者向け：SETUP.md を参照してください）。";
+    document.getElementById("error-message").textContent = "ただいま作品の投稿・公開を停止しています。ご不便をおかけします。";
     elError.style.display = "";
     return;
   }
@@ -266,6 +324,8 @@ function renderWork(work){
 }
 
 main();
+
+}
 </script>
 </body>
 </html>

@@ -7,8 +7,9 @@
   tools/build-sitemap.mjs が自動で追記する。手で二重管理しないこと。
   ページ実体は tools/build-reader-pages.mjs がデプロイ時に生成する。
 
-  投稿作品の個別ページ（work.html?id=...）は投稿のたびに増えるため列挙していない。
-  検索エンジンは works.html 上のリンクを辿って発見できる。
+  投稿・作品閲覧（submit.html / works.html / work.html）は2026-09-06に凍結したため
+  ここには載せない。3ページとも noindex を宣言している。
+  再開するときは js/genko-config.js の GENKO_SUBMISSIONS_FROZEN と合わせて戻すこと。
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
@@ -20,15 +21,5 @@
     <loc>https://genkou.studio/library.html</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>https://genkou.studio/works.html</loc>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>https://genkou.studio/submit.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
   </url>
 </urlset>

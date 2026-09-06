@@ -6,6 +6,7 @@
   <title>作品を投稿する — 玄稿 GENKOU</title>
   <meta name="description" content="玄稿（GENKOU）に純文学・戯曲・随筆などの作品を投稿できます。投稿は無料で、投稿後すぐに作品一覧・詳細ページから縦書きで読めるようになります。">
   <link rel="canonical" href="https://genkou.studio/submit.html">
+  <meta name="robots" content="noindex,follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="玄稿 GENKOU">
   <meta property="og:title" content="作品を投稿する — 玄稿 GENKOU">
@@ -22,7 +23,7 @@
   <script type="module" src="js/genko-backend.js"></script>
   <script type="module">
     import { trackPageview } from "./js/genko-analytics.js";
-    trackPageview("submit_page_view");
+    if (!window.GENKO_SUBMISSIONS_FROZEN) trackPageview("submit_page_view");
   </script>
   <style>
     body {
@@ -103,7 +104,6 @@
     <nav class="header-nav">
       <a href="index.html" class="nav-link">← エディタに戻る</a>
       <a href="library.html" class="nav-link">読書室</a>
-      <a href="works.html" class="nav-link">作品を読む</a>
       <a href="submit.html" class="nav-link active" id="linkSubmit" style="display:none;">作品投稿</a>
     </nav>
   </header>
@@ -113,11 +113,60 @@
     <!-- 3. Title Section -->
     <div style="margin-bottom: 2rem;" class="reveal active animate-fade-in">
       <h1>作品を投稿する</h1>
-      <p class="text-sub" id="submit-status-hint">投稿された作品はすぐに公開され、<a href="works.html">作品を読む</a>から誰でも閲覧できるようになります。</p>
+      <p class="text-sub" id="submit-status-hint" data-frozen-hide>投稿された作品はすぐに公開され、<a href="works.html">作品を読む</a>から誰でも閲覧できるようになります。</p>
     </div>
 
+  <!-- ================================================================
+       投稿プラットフォームの凍結（2026-09-06）
+
+       開発者向けの文言（「バックエンド未設定です。SETUP.md を参照」）が
+       一般来訪者に見えていた。また、機能そのものを開けたままにしておくと
+       次の未解決の問題を利用者に押し付けることになる。
+
+         1. 多くの文学賞は「未発表作品」を応募条件にしており、ここで公開すると
+            応募資格を失う可能性がある。「賞に出せる原稿を書く」ことと
+            「ここで公開する」ことが同じ導線に同居していた
+         2. アカウントが無いため、投稿者が自作を修正することも取り下げることも
+            できない（RLSに update / delete のポリシーが無い）
+         3. 利用規約・プライバシーポリシーが存在しないまま同意を求めていた
+         4. 認証・レート制限・事前審査が無く、匿名で無制限に投稿できる
+
+       これらが解けるまで受付を止める。コードとスキーマは残してあるので、
+       js/genko-config.js に接続情報を入れれば動く状態には戻せる。
+       ただし戻す前に上記1〜4を解消すること。
+       ================================================================ -->
+  <section class="card" id="freeze-notice" style="margin-bottom:2rem;" role="status">
+    <h2 style="margin-top:0;">作品投稿は現在受け付けていません</h2>
+    <p style="line-height:1.9;">投稿を安全にお預かりできる状態が整うまで、受付を停止しています。書きかけの原稿はエディタ側に残っているのでご安心ください。</p>
+
+    <h2 style="font-size:1rem; margin:1.5rem 0 .5rem;">なぜ止めているか</h2>
+    <ol style="line-height:1.95; padding-left:1.3rem; margin:0;">
+      <li><strong>文学賞の「未発表」要件と両立していないため。</strong>
+        多くの新人賞は未発表作品であることを応募条件にしており、賞によっては
+        Web上での公開を発表済みとみなします。玄稿は「文学賞にそのまま出せる原稿」を
+        書くための道具です。その原稿をここで公開した結果、応募できなくなるのでは
+        本末転倒になります。非公開での保管や、落選後に公開する仕組みを用意してから
+        開きます。</li>
+      <li><strong>投稿者ご自身が作品を直せない・取り下げられないため。</strong>
+        アカウントの仕組みがまだなく、いま受け付けると誤字ひとつ直せません。
+        他人の著作物をお預かりする以上、この状態で受け付けるべきではないと判断しました。</li>
+      <li><strong>利用規約とプライバシーポリシーが未整備のため。</strong>
+        内容の定まっていない規約への同意を求めることはできません。</li>
+    </ol>
+
+    <h2 style="font-size:1rem; margin:1.5rem 0 .5rem;">いま使えるもの</h2>
+    <p style="line-height:1.9; margin-bottom:1.25rem;">
+      執筆機能と読書室は制限なくお使いいただけます。書いた原稿は
+      原稿用紙PDF・応募用PDF（A4縦）・Word・テキストで書き出せます。
+    </p>
+    <p>
+      <a href="index.html" class="btn btn-primary">エディタで書く</a>
+      <a href="library.html" class="btn btn-secondary" style="margin-left:.5rem;">読書室で読む</a>
+    </p>
+  </section>
+
     <!-- 6. Output Settings Accordion -->
-    <div class="accordion" style="margin-bottom: 2rem;">
+    <div class="accordion" style="margin-bottom: 2rem;" data-frozen-hide>
       <div class="accordion-item" id="output-settings-item">
         <button type="button" class="accordion-header" id="accordion-toggle-btn">
           原稿用紙・出力設定
@@ -153,7 +202,7 @@
     </div>
 
     <!-- Main 2-Column Grid -->
-    <div class="grid grid-cols-2 gap-4">
+    <div class="grid grid-cols-2 gap-4" data-frozen-hide>
       <!-- Left Column: Submission Form -->
       <div>
         <div class="card">
@@ -352,6 +401,15 @@
     "use strict";
 
     document.addEventListener("DOMContentLoaded", () => {
+      /* 投稿の凍結（js/genko-config.js の GENKO_SUBMISSIONS_FROZEN）。
+         凍結中はフォームを隠し、以降の初期化を行わない。走らせると
+         「バックエンド未設定です（サイト運営者向け：…）」という開発者向けの
+         文言が一般来訪者に出てしまう。 */
+      if (window.GENKO_SUBMISSIONS_FROZEN){
+        for (const el of document.querySelectorAll("[data-frozen-hide]")) el.hidden = true;
+        return;
+      }
+
       // 1. Elements Selection
       const form = document.getElementById("submit-form");
       const titleInput = document.getElementById("title");
@@ -641,7 +699,7 @@
           return;
         }
         if (!backend.isConfigured()) {
-          setModalState("error", "バックエンド未設定です（サイト運営者向け：SETUP.md を参照し js/genko-config.js を設定してください）。");
+          setModalState("error", "ただいま作品の投稿・公開を停止しています。ご不便をおかけします。");
           return;
         }
 

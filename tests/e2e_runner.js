@@ -1295,13 +1295,15 @@ describe('Tier 6: Ad Monetization Phase (Reading Pages, Persistence, Ads, SEO, A
     it('T6.4.3: sitemap.xml is well-formed and lists the core static pages', () => {
       assert.ok(sitemapXml.startsWith('<?xml'));
       assert.ok(sitemapXml.includes('<urlset'));
-      ['index.html', 'works.html', 'submit.html'].forEach(page =>
+      // 2026-09-06: works.html / submit.html は凍結し sitemap から外した
+      // （v3 側の T6.4.3 と同じ理由）。seo/sitemap.xml は世代をまたいで共有している。
+      ['index.html', 'library.html'].forEach(page =>
         assert.ok(sitemapXml.includes(page), 'sitemap.xml must list ' + page));
       // 開始/終了タグの数が一致すること（雑な整形チェック）
       const opens = (sitemapXml.match(/<url>/g) || []).length;
       const closes = (sitemapXml.match(/<\/url>/g) || []).length;
       assert.strictEqual(opens, closes);
-      assert.ok(opens >= 3);
+      assert.ok(opens >= 2);
     });
     it('T6.4.4: ads.txt exists in the IAB format', () => {
       assert.ok(/^[^\n#][\s\S]*,\s*(DIRECT|RESELLER)/m.test(adsTxt.split('\n').filter(l => l && !l.startsWith('#')).join('\n')));

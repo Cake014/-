@@ -8,6 +8,12 @@
 /* --------------------------------------------------------------------------
    1. Root Variables & Color Tokens
    -------------------------------------------------------------------------- */
+/* hidden 属性は必ず効かせる。
+   UA標準の [hidden]{display:none} はクラスセレクタ（.grid{display:grid} など）に
+   詳細度で負けるため、el.hidden = true にしても要素が消えないことがある。
+   実際に submit.html の凍結でこれを踏んだ。 */
+[hidden] { display: none !important; }
+
 :root {
   /* Core Color Palette */
   --bg-deep: hsl(30, 8%, 6%);

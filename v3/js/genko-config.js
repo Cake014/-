@@ -15,3 +15,18 @@ window.GENKO_ADSENSE_CLIENT = null; // 例: "ca-pub-1234567890123456"
 /* Google Analytics 4（作品閲覧ページ・投稿ページで使用。index.htmlでは使用しません）
    プライバシーポリシーページを用意してから設定することを推奨します。 */
 window.GENKO_GA4_ID = null; // 例: "G-XXXXXXXXXX"
+
+/* 作品投稿・作品閲覧の凍結スイッチ（2026-09-06 に true へ）
+
+   true の間、submit.html / works.html / work.html は理由を説明した告知だけを表示し、
+   フォームも一覧も動かない。Supabase への接続も試みない。
+
+   再開する前に、次の4点を解消すること（詳細は各ページのHTMLコメント）:
+     1. 文学賞の「未発表」要件との両立（非公開保管・落選後公開などの状態設計）
+     2. アカウント（投稿者本人による修正・取り下げ）
+     3. 利用規約とプライバシーポリシーの掲載
+     4. 認証・レート制限・事前審査
+
+   false に戻すときは、上の3ページの <meta name="robots" content="noindex,follow">
+   と seo/sitemap.xml の記載もあわせて戻すこと。 */
+window.GENKO_SUBMISSIONS_FROZEN = true;

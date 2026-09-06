@@ -429,8 +429,17 @@ describe('Tier 1: Feature Coverage Tests', () => {
       assert.ok(indexHtml.includes('aria-label="原稿本文"'), 'textarea must have aria-label="原稿本文"');
     });
 
-    it('T1.1.3: Navigation bar contains a link pointing to submit.html', () => {
-      assert.ok(indexHtml.includes('href="submit.html"'), 'index.html topbar must link to submit.html');
+    // 2026-09-06: 投稿プラットフォームを凍結したため、ナビからは外した。
+    // 期待値の反転であって、機能の後退ではない。凍結の理由は
+    // js/genko-config.js の GENKO_SUBMISSIONS_FROZEN のコメントを参照。
+    it('T1.1.3: 凍結中の投稿ページはナビゲーションに出さない', () => {
+      assert.ok(!indexHtml.includes('href="submit.html"'),
+        '投稿を凍結している間、エディタから投稿ページへ誘導してはいけない');
+      assert.ok(!indexHtml.includes('href="works.html"'),
+        '投稿を凍結している間、作品一覧へ誘導してはいけない');
+      // 読書室への導線は残っていること（凍結していない機能まで隠さない）
+      assert.ok(indexHtml.includes('href="library.html"'),
+        'エディタから読書室へ行けなくなっている');
     });
 
     it('T1.1.4: JS execution defines EditorState managing engine state', () => {
@@ -796,12 +805,15 @@ describe('Tier 3: Cross-Feature Pairwise Tests', () => {
     assert.strictEqual(optDebug.checked, true);
   });
 
-  it('T3.6: Topbar link in index.html references submit.html while preserving saved draft', () => {
+  // 2026-09-06: 投稿ページへのリンクは凍結に伴い外した（T1.1.3）。
+  // このテストの本来の主張は「ページ遷移で下書きが消えないこと」なので、
+  // 遷移先を読書室に置き換えてその部分だけを残す。
+  it('T3.6: 他ページへ移動しても保存済みの下書きが失われない', () => {
     const sandbox = createVmSandbox(indexHtml);
     const sampleText = '羅生門の下で雨やみを待っていた。';
     sandbox.localStorage.setItem('genkou-draft', sampleText);
 
-    assert.ok(indexHtml.includes('href="submit.html"'));
+    assert.ok(indexHtml.includes('href="library.html"'));
     assert.strictEqual(sandbox.localStorage.getItem('genkou-draft'), sampleText);
   });
 
@@ -1272,13 +1284,24 @@ describe('Tier 6: Ad Monetization Phase (Reading Pages, Persistence, Ads, SEO, A
     it('T6.4.3: sitemap.xml is well-formed and lists the core static pages', () => {
       assert.ok(sitemapXml.startsWith('<?xml'));
       assert.ok(sitemapXml.includes('<urlset'));
-      ['index.html', 'works.html', 'submit.html'].forEach(page =>
+      // 2026-09-06: 凍結した works.html / submit.html は sitemap から外した。
+      // 中身の無い「準備中」ページを検索結果に出しても誰の役にも立たない。
+      ['index.html', 'library.html'].forEach(page =>
         assert.ok(sitemapXml.includes(page), 'sitemap.xml must list ' + page));
+      // 検査するのは <loc> の中身だけ。XMLコメントには経緯の説明として
+      // ページ名が出るが、それはクローラに提示するURLではない。
+      const locs = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+      for (const frozen of ['works.html', 'submit.html', 'work.html']) {
+        assert.ok(!locs.some(u => u.endsWith('/' + frozen)),
+          `凍結中の ${frozen} が sitemap に残っている`);
+      }
       // 開始/終了タグの数が一致すること（雑な整形チェック）
       const opens = (sitemapXml.match(/<url>/g) || []).length;
       const closes = (sitemapXml.match(/<\/url>/g) || []).length;
       assert.strictEqual(opens, closes);
-      assert.ok(opens >= 3);
+      // 静的な入力sitemapに残るのは index.html と library.html の2件。
+      // 読書室の72件はデプロイ時に build-sitemap.mjs が追記する（T10.5.7）。
+      assert.ok(opens >= 2, 'sitemap の静的ページが少なすぎる');
     });
     it('T6.4.4: ads.txt exists in the IAB format', () => {
       assert.ok(/^[^\n#][\s\S]*,\s*(DIRECT|RESELLER)/m.test(adsTxt.split('\n').filter(l => l && !l.startsWith('#')).join('\n')));
@@ -1369,13 +1392,57 @@ describe('Tier 7: P1 Backlog (JSZip Local Bundling)', () => {
 
   describe('F7.2: 投稿リンクに「準備中」等の未実装プレースホルダーが残っていないこと', () => {
     it('T7.2.1: none of the 4 live pages (index/submit/works/work) contain "準備中" / "coming soon" / "デモのため送信されません" style placeholder copy', () => {
+      // 2026-09-06: 対象を index.html に絞った。submit/works/work は凍結中で、
+      // 「受け付けていません」と理由を書くのは未実装の言い訳ではなく正当な状態表示。
+      // 凍結の告知が入っていること自体は T7.2.3 で検査する。
       const placeholderPatterns = [/準備中/, /coming soon/i, /近日公開/, /デモのため.*送信されません/];
-      for (const [name, html] of [['index.html', indexHtml], ['submit.html', submitHtml], ['works.html', worksHtml], ['work.html', workHtml]]) {
+      for (const [name, html] of [['index.html', indexHtml]]) {
         for (const re of placeholderPatterns) {
           assert.ok(!re.test(html), `${name} should not contain unresolved placeholder text matching ${re}`);
         }
       }
     });
+    /* 2026-09-06: 投稿プラットフォームの凍結。
+
+       開発者向けの文言「バックエンド未設定です（サイト運営者向け：SETUP.md を
+       参照してください）」が、本番で一般来訪者に表示されていた。加えて、
+       文学賞の未発表要件との矛盾・アカウント不在・規約未整備・無制限の匿名投稿
+       という未解決の問題を抱えたまま受付を開けていた。 */
+    it('T7.2.3: 凍結中のページが理由を説明し、開発者向けの文言を出さない', () => {
+      for (const [name, html] of [['submit.html', submitHtml], ['works.html', worksHtml],
+                                  ['work.html', workHtml]]) {
+        assert.ok(/id="freeze-notice"/.test(html), `${name} に凍結の告知が無い`);
+        assert.ok(/未発表/.test(html), `${name} が凍結の理由（文学賞の未発表要件）を説明していない`);
+        assert.ok(/noindex/.test(html), `${name} が noindex を宣言していない`);
+        // 開発者向けの案内を利用者に見せない。
+        // 検査対象は実際に表示されうる中身だけ。HTMLコメントには経緯の説明として
+        // SETUP.md の名が出るが、それは画面には出ない。
+        const visible = html
+          .replace(/<!--[\s\S]*?-->/g, '')   // HTMLコメント
+          .replace(/\/\*[\s\S]*?\*\//g, ''); // スクリプト中のブロックコメント
+        assert.ok(!/SETUP\.md/.test(visible), `${name} に開発者向けの文言が残っている`);
+        assert.ok(!/サイト運営者向け/.test(visible), `${name} に運営者向けの文言が残っている`);
+        // 凍結中でも使える機能への導線があること
+        assert.ok(/href="index\.html"/.test(html) && /href="library\.html"/.test(html),
+          `${name} からエディタ・読書室へ行けない`);
+      }
+      // 凍結は1箇所のスイッチで開閉できること
+      assert.ok(/window\.GENKO_SUBMISSIONS_FROZEN\s*=\s*true/.test(genkoConfigJs),
+        '凍結スイッチが genko-config.js に無い');
+      for (const [name, html] of [['submit.html', submitHtml], ['works.html', worksHtml],
+                                  ['work.html', workHtml]]) {
+        assert.ok(/GENKO_SUBMISSIONS_FROZEN/.test(html),
+          `${name} が凍結スイッチを見ていない（バックエンドに接続してしまう）`);
+      }
+    });
+
+    // hidden 属性はクラスセレクタに詳細度で負ける。実際に submit.html の
+    // 凍結でフォームが消えない事故を踏んだので、CSS側の担保を検査する。
+    it('T7.2.4: hidden 属性が確実に効く', () => {
+      assert.ok(/\[hidden\]\s*\{\s*display:\s*none\s*!important/.test(cssContent),
+        '[hidden]{display:none !important} が無いと el.hidden が効かない要素が出る');
+    });
+
     // 2026-08-07: 読書室（library.html / read.html）を追加したため、
     // 実在ページの一覧を更新した。仕様の追加に伴う期待値の変更である。
     it('T7.2.2: every internal *.html link across the live pages points to one of the real, implemented pages', () => {
