@@ -205,6 +205,47 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
 }
 
 /* ---------- print ---------- */
+/* ---------- 狭い画面 ----------
+   2026-09-06 追加。それまで印刷用以外のメディアクエリが1つも無く、
+   375px幅ではブランド名もサイドバーも画面外へはみ出していた。
+   サイトのルートURLがこのエディタで、note/X からの流入は大半がスマートフォン。
+
+   タップでの入力自体は動く（不可視の textarea にフォーカスが入る）ことを
+   実機相当で確認済みなので、閲覧専用にはせず通常のレイアウトを組み直す。 */
+.side-toggle{ display:none; }
+
+@media (max-width: 820px){
+  .topbar{
+    flex-wrap:wrap; gap:8px; padding:8px 10px;
+    /* 縦幅を食いすぎないよう、はみ出す分はトップバー内で送る */
+    max-height:38vh; overflow-y:auto;
+  }
+  /* 副題は長いうえに情報量が低い。狭い画面では畳む */
+  .brand small{ display:none; }
+  /* 余白を作るための伸縮要素。折り返しでは幅を食うだけになる */
+  .topbar .sp{ display:none; }
+  .topbar button, .topbar .nav-link{ font-size:12px; padding:6px 10px; }
+
+  .side-toggle{ display:inline-block; }
+
+  .main{ flex-direction:column; }
+  .side{
+    flex:0 0 auto; width:100%; box-sizing:border-box;
+    max-height:46vh; border-right:none; border-bottom:1px solid #000;
+    padding-bottom:16px;
+  }
+  /* 設定パネルは畳んだ状態から始める。原稿が最初に見えることを優先する */
+  .side[hidden]{ display:none; }
+
+  .stage{ flex:1 1 auto; min-height:45vh; }
+}
+
+/* 極端に狭い画面では、原稿設定の行を縦に積む（ラベルが折り返して崩れるため） */
+@media (max-width: 420px){
+  .row{ flex-wrap:wrap; }
+  .row label{ flex:1 1 100%; }
+}
+
 @media print{
   body{background:#fff; display:block; overflow:visible; height:auto}
   .topbar,.side,#ta,.overlay,.caret,.mark,.selrect{display:none !important}
@@ -229,6 +270,8 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
 
 <div class="topbar">
   <div class="brand">玄稿 GENKOU <small>v0.1 — JIS X 4051 準拠 決定論的組版エンジン</small></div>
+  <button id="btnSide" class="side-toggle" aria-expanded="true" aria-controls="side"
+          aria-label="原稿設定パネルの表示を切り替え">設定</button>
   <div class="sp"></div>
   <a href="library.html" class="nav-link" aria-label="読書室ページへ移動">読書室</a>
   <button id="btnHelp" aria-label="記法ヘルプを表示">記法ヘルプ</button>
@@ -239,7 +282,7 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
 </div>
 
 <div class="main">
-  <aside class="side">
+  <aside class="side" id="side">
     <h3>原稿設定</h3>
     <div class="row"><label>字詰め（1行の字数）</label>
       <select id="optChars"><option>20</option><option>25</option><option>30</option><option>40</option></select></div>
@@ -1095,6 +1138,35 @@ document.getElementById("optZoom").addEventListener("change", e => {
   el.value = opt.docxMode; el.addEventListener("change", () => opt.docxMode = el.value); })();
 
 document.getElementById("btnHelp").onclick = () => document.getElementById("overlay").classList.add("on");
+
+/* 原稿設定パネルの開閉（狭い画面のみボタンが出る）。
+   狭い画面では畳んだ状態から始める。最初に見えるべきは設定ではなく原稿なので。
+   広い画面ではボタン自体がCSSで隠れており、パネルは常に開いている。 */
+(function setupSidePanel(){
+  const side = document.getElementById("side");
+  const btn = document.getElementById("btnSide");
+  if (!side || !btn) return;
+
+  function apply(open){
+    side.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    btn.textContent = open ? "設定を閉じる" : "設定";
+  }
+
+  btn.addEventListener("click", () => apply(side.hidden));
+
+  // matchMedia が無い環境（古いブラウザ、テストの擬似DOM）では、
+  // パネルを開いたままにして開閉ボタンだけを機能させる。
+  // ここで例外を投げるとエディタのスクリプト全体が止まるため、必ず握る。
+  const narrow = typeof window.matchMedia === "function"
+    ? window.matchMedia("(max-width: 820px)") : null;
+  if (!narrow){ apply(true); return; }
+
+  // 広い画面へ戻ったときにパネルが畳まれたままにならないようにする
+  const syncToWidth = () => apply(!narrow.matches);
+  if (typeof narrow.addEventListener === "function") narrow.addEventListener("change", syncToWidth);
+  syncToWidth();
+})();
 document.getElementById("btnClose").onclick = () => document.getElementById("overlay").classList.remove("on");
 document.getElementById("overlay").onclick = e => { if (e.target.id === "overlay") e.currentTarget.classList.remove("on"); };
 

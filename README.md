@@ -21,7 +21,7 @@
 | 収益化基盤 | 完成（未設定時は安全に無効）。`ads.txt`、閲覧ページ限定の遅延読み込み広告枠、GA4アクセス解析、OGP/sitemap.xml/robots.txt |
 | 法務ページ（`v3/terms.html` / `v3/privacy.html` / `v3/about.html`） | **完成（2026-09-06）。** 利用規約・プライバシーポリシー・運営者情報。全ページのフッター（エディタはサイドバー末尾）から到達できる。**`about.html` の運営者名・連絡先はプレースホルダのままなので、AdSense 審査の前に記入すること**（デプロイ時に警告が出る） |
 | デザインシステム（`v3/css/genkou.css`） | 完成。ダークテーマ、ゴールドアクセント (`--accent: hsl(42, 72%, 58%)`)、Noto Serif/Sans JP フォント |
-| テストインフラ | **v3: 192/192 全件PASS**（`tests/e2e_runner_v3.js`）／ v2: 114/114 全件PASS（`tests/e2e_runner.js`）。いずれも複数回連続実行で安定確認済み |
+| テストインフラ | **2層構成（2026-09-06〜）。** 静的検査 v3: 207/207・v2: 114/114（`tests/e2e_runner_*.js`、実ブラウザなし）＋ **実ブラウザのスモークテスト 37/37**（`tests/browser/`、Playwright、desktop/mobile）。加えて公開サイトの日次点検（`tools/check-live-site.mjs`）。§6 参照 |
 | バックエンド（Supabase） | **コード側は完成。ただし実際のSupabaseプロジェクト作成・APIキー設定はユーザー自身が未実施**（`v3/js/genko-config.js` は全項目 `null` のまま＝安全な無効状態） |
 | 広告（AdSense）・アクセス解析（GA4） | **コード側は完成。ただし実際のクライアントID／測定IDの設定はユーザー自身が未実施** |
 | 公開サイト（genkou.studio） | **要対応。** 2026-08-03時点でリポジトリのファイルが平置きされており、CSS/JSが全て404でエディタが動作しない状態。修正用のデプロイワークフローは用意済みだが、**リポジトリの push と Pages 設定の変更が未実施**（手順は `docs/DEPLOY.md`） |
@@ -381,12 +381,65 @@ DBスキーマ（`supabase/schema.sql`）:
 
 ## 6. テストの実行方法
 
+テストは**2層**ある。片方だけでは足りない。
+
 ```bash
-node --test tests/e2e_runner_v3.js   # 現行の v3（192ケース）
+# 1. 静的検査（HTMLを文字列として読む。実ブラウザは起動しない）
+node --test tests/e2e_runner_v3.js   # 現行の v3（207ケース）
 node --test tests/e2e_runner.js      # 凍結版の v2（114ケース）
+
+# 2. 実ブラウザでのスモークテスト（_site を配信して Chromium で開く）
+npm ci                                # 初回のみ
+npx playwright install chromium       # 初回のみ
+node tools/build-site.mjs             # 検証対象の _site を作る
+npx playwright test                   # 37ケース（desktop / mobile）
 ```
 
-Node.js標準の`node:test`/`node:assert`を使用（jsdom/Playwrightは使用しない。サンドボックス環境で共有ライブラリ不足のため動かなかった経緯がある）。DOM模擬環境はテストファイル内に手製の`MockNode`クラス・`createVmSandbox`関数として実装されている。
+### 6.1 なぜ2層あるのか
+
+**1層目**（`tests/e2e_runner_*.js`）は Node.js 標準の `node:test` / `node:assert` だけで動く。
+DOM模擬環境はテストファイル内の手製 `MockNode` クラス・`createVmSandbox` 関数。
+組版アルゴリズム、データの整合、ファイルの中身といった「文字列として確かめられること」を見る。
+依存が無く速いので、変更のたびに気軽に回せる。
+
+**2層目**（`tests/browser/`）は Playwright で実際に Chromium を起動する。
+これを 2026-09-06 に追加した。理由は、1層目が**原理的に検出できない**不具合が
+本番に4件同時に存在し、そのすべてを「192件すべてPASS」の状態で見逃していたため。
+
+| 見逃していた不具合 | なぜ1層目では無理か |
+|---|---|
+| 読書室の収録全72作品が本文を取得できず停止 | ネットワークを一切叩かない |
+| エディタが375px幅で完全に崩れる | レイアウトを計算しない |
+| OGP画像が全ページで404 | 参照先の実在を確かめない |
+| 開発者向けの文言が来訪者に表示される | 表示状態（hidden等）を評価しない |
+
+**2層目の検証対象は `_site`**、つまり `tools/build-site.mjs` が組み立てた
+「実際に公開されるもの」そのもの。開発中のソースではない。
+
+### 6.2 公開後の点検
+
+デプロイ時のテストがいくら通っていても、公開後に外部要因で壊れることがある
+（実際、参照先のミラーが消えて読書室が止まった）。
+
+```bash
+node tools/check-live-site.mjs https://genkou.studio
+```
+
+`.github/workflows/check-live-site.yml` が毎日06:00 JSTにこれを実行する。
+主要ページの応答、OGP画像の実在、sitemap のURLが開けること、読書室のページに
+**本文が実際に入っていること**（200を返すだけの空ページを見逃さない）、
+開発者向けの文言が出ていないことを確認する。壊れていれば Actions の失敗として通知が届く。
+
+### 6.3 サイトの組み立て
+
+```bash
+node tools/build-site.mjs        # _site を作って検証する
+node tools/serve.mjs             # _site を http://127.0.0.1:4173 で配信する
+```
+
+組み立てと検証は `tools/build-site.mjs` に集約してある。
+以前は手順をデプロイのワークフロー（YAML）に直書きしていたため、手元で同じものを作れず、
+公開して初めて壊れに気づく状態だった。ワークフローはこのスクリプトを呼ぶだけになっている。
 
 v3 は **Tier 1〜10、合計192ケース、全件PASS**（複数回連続実行で安定性を確認済み）。各Tierの内容:
 

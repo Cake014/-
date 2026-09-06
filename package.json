@@ -1,0 +1,16 @@
+{
+  "name": "genkou",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "玄稿 (GENKOU) — 縦書き原稿エディタと読書室。公開物は v3/ の素の HTML/CSS/JS で、ここにある依存はテストとビルドのためだけのもの。",
+  "scripts": {
+    "test": "node --test tests/e2e_runner_v3.js",
+    "test:browser": "playwright test",
+    "build": "node tools/build-site.mjs",
+    "fetch:aozora": "node tools/fetch-aozora.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

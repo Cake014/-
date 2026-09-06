@@ -1,0 +1,251 @@
+/**
+ * tests/browser/smoke.spec.js — 実ブラウザでのスモークテスト。
+ *
+ * ここで検査するのは「人が開いたときに実際に動くか」だけ。
+ * 文字列としてのHTMLの中身は tests/e2e_runner_v3.js が見ているので重複させない。
+ *
+ * 2026-09-06 時点で本番に存在し、既存のテスト192件が1件も検出できなかった不具合：
+ *   - 読書室の収録全72作品が本文を取得できず停止（外部ミラーの消滅）
+ *   - エディタがモバイル幅で完全に崩れる（メディアクエリが1つも無い）
+ *   - OGP画像が全ページで404
+ *   - 開発者向けの文言が一般来訪者に表示される
+ * それぞれに対応する検査をここに置く。
+ */
+
+import { test, expect } from "@playwright/test";
+
+/** 収録作品のうち、性質の違うものを選んで検査する。全72件は build-site 側で件数を照合済み。 */
+const SAMPLE_WORKS = [
+  { id: "nakajima-sangetsuki", title: "山月記", author: "中島敦" },
+  { id: "akutagawa-rashomon", title: "羅生門", author: "芥川竜之介" },
+  { id: "soseki-wagahai", title: "吾輩は猫である", author: "夏目漱石" }  // 380,811字の長編
+];
+
+/** そのページで起きたコンソールエラーとページエラーを集める。 */
+function collectErrors(page){
+  const errors = [];
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("pageerror", e => errors.push(String(e)));
+  return errors;
+}
+
+test.describe("エディタ", () => {
+  test("原稿用紙が実際に描画され、初期テキストが組まれる", async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto("/index.html");
+
+    // 組版結果は絶対配置の1文字ずつの要素として出る。
+    // 「スクリプトが動いた」ではなく「文字が置かれた」ところまで見る。
+    const cells = page.locator("#stage .pad div, #stage .pad span");
+    await expect(cells.first()).toBeVisible({ timeout: 10_000 });
+    expect(await cells.count()).toBeGreaterThan(100);
+
+    // 統計が0のままなら、組版は走っていても中身が空
+    await expect(page.locator("#stChars")).not.toHaveText("0");
+
+    expect(errors, "エディタでスクリプトエラーが出ている").toEqual([]);
+  });
+
+  test("横スクロールが発生しない", async ({ page }) => {
+    // 2026-09: エディタには印刷用以外のメディアクエリが1つも無く、
+    // 375px幅ではロゴもサイドバーも画面外へはみ出していた。
+    // note/X からの流入は大半がスマートフォン。
+    await page.goto("/index.html");
+    await page.waitForTimeout(500);
+
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth
+    }));
+    expect(scrollWidth, `幅${clientWidth}pxで横スクロールが出ている`)
+      .toBeLessThanOrEqual(clientWidth + 1);
+  });
+
+  test("狭い画面では設定パネルが畳まれ、開閉できる", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "狭い画面でのみ意味がある");
+    await page.goto("/index.html");
+
+    const side = page.locator("#side");
+    const btn = page.locator("#btnSide");
+
+    // 最初に見えるべきは設定ではなく原稿
+    await expect(side).toBeHidden();
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveAttribute("aria-expanded", "false");
+
+    await btn.click();
+    await expect(side).toBeVisible();
+    await expect(btn).toHaveAttribute("aria-expanded", "true");
+
+    // 開いても横スクロールを生まないこと
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+
+    await btn.click();
+    await expect(side).toBeHidden();
+  });
+
+  test("広い画面では設定パネルが常に開いている", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "広い画面でのみ意味がある");
+    await page.goto("/index.html");
+    await expect(page.locator("#side")).toBeVisible();
+    await expect(page.locator("#btnSide")).toBeHidden();
+  });
+
+  test("タップして文字を入力できる", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "タッチ入力の確認");
+    // 不可視の textarea を入力受け皿にする構造のため、タップでフォーカスが
+    // 入らなくなると、画面は正常に見えたまま一文字も打てなくなる。
+    await page.goto("/index.html");
+    await page.waitForTimeout(500);
+
+    const before = Number((await page.locator("#stChars").innerText()).replace(/,/g, ""));
+    await page.locator("#stage").tap({ position: { x: 60, y: 120 } });
+    await expect(page.locator("#ta")).toBeFocused();
+
+    await page.keyboard.type("あいう");
+    await expect
+      .poll(async () => Number((await page.locator("#stChars").innerText()).replace(/,/g, "")))
+      .toBe(before + 3);
+  });
+
+  test("法務ページへ到達できる", async ({ page }) => {
+    await page.goto("/index.html");
+    for (const href of ["/privacy.html", "/terms.html", "/about.html"]) {
+      await expect(page.locator(`a[href="${href.slice(1)}"], a[href="${href}"]`).first())
+        .toHaveCount(1);
+    }
+  });
+});
+
+test.describe("読書室", () => {
+  test("書架に全作品が並び、リンクが生きている", async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto("/library.html");
+
+    const cards = page.locator("a.book-card");
+    await expect(cards.first()).toBeVisible({ timeout: 10_000 });
+    expect(await cards.count()).toBeGreaterThanOrEqual(72);
+
+    // リンク先が事前生成ページを指していること
+    const href = await cards.first().getAttribute("href");
+    expect(href).toMatch(/^\/read\/[a-z0-9-]+\.html$/);
+
+    expect(errors, "書架でスクリプトエラーが出ている").toEqual([]);
+  });
+
+  for (const work of SAMPLE_WORKS) {
+    test(`${work.title}：本文が縦書きで実際に描画される`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.goto(`/read/${work.id}.html`);
+
+      // 「本文を表示できません」の失敗状態に落ちていないこと。
+      // 2026-09 の事故はまさにこれで、全72作品がこの状態だった。
+      await expect(page.locator("#state-error")).toBeHidden();
+      await expect(page.locator("#state-book")).toBeVisible({ timeout: 20_000 });
+
+      await expect(page.locator("#b-title")).toHaveText(work.title);
+      await expect(page.locator("#b-author")).toHaveText(work.author);
+
+      // 組版された文字が実際に置かれていること
+      const cells = page.locator("#reader-stage .pad div, #reader-stage .pad span");
+      expect(await cells.count()).toBeGreaterThan(100);
+
+      // 頁数が算出されていること（1/1 のまま止まっていないこと）
+      await expect(page.locator("#page-info")).toContainText("ページ");
+
+      expect(errors, `${work.title} でスクリプトエラーが出ている`).toEqual([]);
+    });
+  }
+
+  test("JSを実行しないクローラにも本文とOGPが見える", async ({ page }) => {
+    // X・note のクローラはJSを実行しない。集客の主軸がそこである以上、
+    // HTMLそのものにタイトル・OGP・本文が入っていなければ意味がない。
+    const res = await page.request.get("/read/nakajima-sangetsuki.html");
+    const html = await res.text();
+
+    expect(html).toContain("<title id=\"page-title\">山月記");
+    expect(html).toMatch(/og:title"[^>]*content="山月記/);
+    expect(html).toMatch(/og:url"[^>]*content="[^"]*\/read\/nakajima-sangetsuki\.html"/);
+    // 既定のOGPが残っていない
+    expect(html).not.toMatch(/og:title"[^>]*content="読む — /);
+
+    // 本文がHTMLに入っている
+    const body = html.match(/<details id="plain-body-wrap"[\s\S]*?<\/details>/);
+    expect(body, "横書き本文がHTMLに無い").not.toBeNull();
+    expect(body[0].replace(/<[^>]+>/g, "").length).toBeGreaterThan(3000);
+  });
+
+  test("栞が次に開いたときの頁を覚えている", async ({ page }) => {
+    await page.goto("/read/akutagawa-rashomon.html");
+    await expect(page.locator("#state-book")).toBeVisible({ timeout: 20_000 });
+
+    await page.locator("#btn-next").click();
+    await expect(page.locator("#page-info")).toContainText("2 / ");
+
+    await page.reload();
+    await expect(page.locator("#state-book")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("#page-info")).toContainText("2 / ");
+  });
+});
+
+test.describe("凍結中のページ", () => {
+  for (const p of ["submit.html", "works.html", "work.html"]) {
+    test(`${p}：理由を説明し、開発者向けの文言を出さない`, async ({ page }) => {
+      await page.goto(`/${p}`);
+
+      await expect(page.locator("#freeze-notice")).toBeVisible();
+      await expect(page.locator("#freeze-notice")).toContainText("未発表");
+
+      // 2026-09: 「バックエンド未設定です（サイト運営者向け：SETUP.md を
+      // 参照してください）」が一般来訪者に表示されていた
+      const text = await page.locator("body").innerText();
+      expect(text).not.toContain("SETUP.md");
+      expect(text).not.toContain("サイト運営者向け");
+
+      // フォームや一覧が動いていないこと
+      await expect(page.locator("[data-frozen-hide]").first()).toBeHidden();
+    });
+  }
+});
+
+test.describe("法務ページ", () => {
+  for (const p of ["terms.html", "privacy.html", "about.html"]) {
+    test(`${p}：表示され、相互に行き来できる`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.goto(`/${p}`);
+      await expect(page.locator("h1")).toBeVisible();
+      expect((await page.locator("main").innerText()).length).toBeGreaterThan(800);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe("共有アセット", () => {
+  test("OGP画像とファビコンが実際に配信されている", async ({ page }) => {
+    // 2026-09: 全6ページが参照していたOGP画像が404で、
+    // X・note でのシェアカードが割れ続けていた。
+    for (const url of ["/assets/ogp-default.png", "/assets/favicon.svg",
+                       "/assets/apple-touch-icon.png", "/favicon.ico"]) {
+      const res = await page.request.get(url);
+      expect(res.status(), `${url} が配信されていない`).toBe(200);
+      expect((await res.body()).length, `${url} が空`).toBeGreaterThan(500);
+    }
+  });
+
+  test("sitemap のURLが実際に開ける", async ({ page }) => {
+    const xml = await (await page.request.get("/sitemap.xml")).text();
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+    expect(locs.length).toBeGreaterThanOrEqual(75);
+
+    // 全件叩くと遅いので、静的ページ全部と読書室から数件を抜く
+    const paths = locs.map(u => u.replace("https://genkou.studio", ""));
+    const sample = [...paths.filter(p => !p.startsWith("/read/")),
+                    ...paths.filter(p => p.startsWith("/read/")).slice(0, 5)];
+    for (const p of sample) {
+      const res = await page.request.get(p);
+      expect(res.status(), `sitemap の ${p} が開けない`).toBe(200);
+    }
+  });
+});

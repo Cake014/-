@@ -1,7 +1,7 @@
 # macOS が自動生成するファイル
 .DS_Store
 
-# 依存パッケージ（このプロジェクトは npm を使わないが念のため）
+# 依存パッケージ。公開物（v3/）に依存は無く、npm はテストとビルドのためだけに使う。
 node_modules/
 
 # AIエージェントの作業メモ・ローカル設定。
@@ -11,3 +11,7 @@ node_modules/
 .claude/
 
 _site/
+
+# Playwright
+test-results/
+playwright-report/

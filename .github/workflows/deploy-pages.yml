@@ -49,154 +49,25 @@ jobs:
       - name: E2Eテスト（v3）
         run: node --test tests/e2e_runner_v3.js
 
-      - name: 公開用ディレクトリを組み立てる
-        run: |
-          set -eux
-          rm -rf _site
-          mkdir -p _site
+      # 実ブラウザでの検証。上のE2Eはファイルを文字列として読むだけなので、
+      # レイアウト崩れも本文の描画失敗も検出できない。2026-09 に読書室が
+      # 全滅したときも、192件すべて通ったまま公開サイトだけが壊れていた。
+      - name: 依存パッケージを取得
+        run: npm ci
 
-          # v3 の中身をサイトルートへ。css/ js/ の階層をそのまま維持することが要点。
-          cp -R v3/. _site/
+      # 組み立てと検証は tools/build-site.mjs に集約してある。
+      # 手元でも `node tools/build-site.mjs` で同じものが作れる。
+      # 以前は手順をこのYAMLに直書きしていたため、公開して初めて壊れに
+      # 気づく状態だった（リンク切れもOGP画像の欠落も本番で見つかっている）。
+      - name: 公開用ディレクトリを組み立てて検証する
+        run: node tools/build-site.mjs
 
-          # クローラー関連はサイトルート直下に無いと機能しない
-          cp seo/robots.txt seo/sitemap.xml _site/
+      - name: ブラウザを用意
+        run: npx playwright install --with-deps chromium
 
-          # ads.txt は実パブリッシャーIDが入るまで公開しない。
-          # プレースホルダ（pub-0000000000000000）のまま配信すると
-          # 「不正な ads.txt」として扱われる。広告を出していない段階では
-          # ファイルが無いのが正常な状態。
-          if grep -q 'pub-0000000000000000' seo/ads.txt; then
-            echo "ads.txt はプレースホルダのため公開しません（seo/ads.txt の手順を参照）"
-          else
-            cp seo/ads.txt _site/
-          fi
-
-          # 独自ドメイン（genkou.studio）の維持
-          if [ -f CNAME ]; then cp CNAME _site/; fi
-
-          # GitHub Pages 既定の Jekyll 処理を無効化する
-          touch _site/.nojekyll
-
-          # DB スキーマは配信不要
-          rm -rf _site/supabase
-
-          # macOS が作る不要ファイルを公開物に混ぜない
-          find _site -name '.DS_Store' -delete
-
-      # 読書室の作品ごとの静的ページを生成する。
-      #
-      # read.html?id=… だけだと、本文もタイトルもOGPもJSが後から書くため、
-      # JSを実行しないクローラ（X・note・Facebook）には何も見えない。
-      # 集客の主軸が note/X からの拡散である以上、ここは静的でなければならない。
-      # 本文は v3/data/works/ に同梱済みなので、この工程で外部通信は発生しない。
-      - name: 読書室の静的ページを生成
-        run: node tools/build-reader-pages.mjs _site
-
-      # 読書室の個別ページを sitemap に追記する。蔵書データが唯一の正なので、
-      # sitemap 側に同じ一覧を手書きしない。
-      - name: sitemap に読書室の作品を追記
-        run: node tools/build-sitemap.mjs seo/sitemap.xml v3/js/genko-library.js _site/sitemap.xml
-
-      # 組み立て結果を検証する。HTML が参照するパスと実配置がずれていたら
-      # ここで落として、404 だらけのサイトを公開してしまう事故を防ぐ。
-      - name: 配置結果を検証
-        run: |
-          set -eu
-          missing=0
-          for f in \
-            index.html submit.html works.html work.html \
-            library.html read.html \
-            terms.html privacy.html about.html \
-            css/genkou.css css/genko-reader.css \
-            js/genko-engine.js js/genko-config.js js/genko-backend.js \
-            js/genko-ads.js js/genko-analytics.js js/vendor/jszip.min.js \
-            js/genko-library.js js/genko-aozora.js \
-            js/genko-reading-support.js js/genko-shakyo.js \
-            favicon.ico assets/favicon.svg assets/apple-touch-icon.png \
-            assets/ogp-default.png \
-            robots.txt sitemap.xml .nojekyll
-          do
-            if [ ! -f "_site/$f" ]; then
-              echo "::error::_site/$f が存在しません"
-              missing=1
-            fi
-          done
-
-          # 読書室は「蔵書データの件数ぶんだけ本文と静的ページが揃っている」ことが
-          # 動作条件そのもの。2026-09 に外部CDNの消滅で全作品が404になった事故は、
-          # ここを検査していなかったために公開後まで気づけなかった。
-          want=$(node -e 'const {WORKS}=await import("./v3/js/genko-library.js");console.log(WORKS.length)')
-          got_data=$(ls _site/data/works/*.json 2>/dev/null | wc -l | tr -d ' ')
-          got_page=$(ls _site/read/*.html 2>/dev/null | wc -l | tr -d ' ')
-          echo "蔵書 ${want}件 / 本文データ ${got_data}件 / 静的ページ ${got_page}件"
-          if [ "$got_data" -ne "$want" ] || [ "$got_page" -ne "$want" ]; then
-            echo "::error::読書室の本文データまたは静的ページが蔵書数と一致しません"
-            missing=1
-          fi
-
-          # HTMLが参照するローカルの画像・CSS・JSが実在するかを総当たりで確かめる。
-          # 2026-09: 全6ページが assets/ogp-default.png を参照しているのに
-          # ファイルが存在せず、X・noteでのシェアカードが割れ続けていた。
-          # 参照だけ足してファイルを置き忘れる事故をここで止める。
-          node - <<'NODE'
-          const fs = require("fs"), path = require("path");
-          const root = "_site";
-          const pages = [];
-          (function walk(d){
-            for (const e of fs.readdirSync(d, { withFileTypes: true })){
-              const p = path.join(d, e.name);
-              if (e.isDirectory()) walk(p);
-              else if (e.name.endsWith(".html")) pages.push(p);
-            }
-          })(root);
-
-          const SITE = "https://genkou.studio";
-          // href/src に加えて og:image・twitter:image も見る。
-          // OGP画像は content= の絶対URLで書かれるので、href/src だけを見ていると
-          // 「全ページが参照しているのにファイルが無い」状態を素通りさせる。
-          const patterns = [
-            /(?:href|src)="([^"]+)"/g,
-            /<meta[^>]+(?:property|name)="(?:og:image|twitter:image)"[^>]+content="([^"]+)"/g
-          ];
-          let bad = 0, checked = 0;
-          for (const page of pages){
-            const html = fs.readFileSync(page, "utf8").replace(/<script\b[\s\S]*?<\/script>/gi, "");
-            for (const re of patterns){
-              re.lastIndex = 0;
-              let m;
-              while ((m = re.exec(html))){
-                let ref = m[1];
-                // 自サイトの絶対URLは、公開後に自分で404を踏むだけなので中身を確かめる
-                if (ref.startsWith(SITE)) ref = ref.slice(SITE.length) || "/";
-                else if (/^(https?:|mailto:|data:|#|\/\/)/.test(ref)) continue;
-                const clean = ref.split("#")[0].split("?")[0];
-                if (!clean) continue;
-                const target = clean.startsWith("/")
-                  ? path.join(root, clean)
-                  : path.join(path.dirname(page), clean);
-                checked++;
-                if (!fs.existsSync(target)){
-                  console.log(`::error::${page} が参照する ${ref} が存在しません`);
-                  bad++;
-                }
-              }
-            }
-          }
-          if (bad) process.exit(1);
-          console.log(`参照検査OK（${pages.length}ページ / ${checked}参照）`);
-          NODE
-
-          # 運営者情報が未記入のまま公開されていないか。
-          # AdSense の審査では連絡が取れる窓口の掲載が必要で、
-          # プライバシーポリシーだけあっても連絡先が空では意味がない。
-          # ただしサイトの公開自体は止めない（記入は運営者にしかできない）。
-          if grep -q '記入してください' _site/about.html; then
-            echo "::warning::about.html の運営者名・連絡先が未記入です。AdSense審査の前に埋めてください"
-          fi
-
-          [ "$missing" -eq 0 ] || exit 1
-          echo "配置検証OK"
-          find _site -type f | sort
+      # 検証対象は組み立て済みの _site、つまり実際に公開されるものそのもの。
+      - name: ブラウザでのスモークテスト
+        run: npx playwright test
 
       - name: Pages の設定を読み込む
         uses: actions/configure-pages@v5

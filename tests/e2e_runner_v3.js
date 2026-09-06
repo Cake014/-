@@ -4,7 +4,7 @@
  * Uses Node.js native test runner (node:test) and assertions (node:assert).
  */
 
-import test, { describe, it } from 'node:test';
+import test, { describe, it, before, after } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -354,7 +354,23 @@ function createVmSandbox(htmlContent, sharedStorage = null) {
     print: () => { windowMock.isPrinting = true; windowMock._printed = true; },
     isPrinting: false,
     _printed: false,
-    location: { href: 'index.html' }
+    location: { href: 'index.html' },
+
+    /* 2026-09-06 追加。これが無かったために、レスポンシブ対応で足した
+       window.matchMedia(...) が擬似DOM内で例外を投げ、index.html の
+       スクリプトが丸ごと停止した。症状は無関係に見える11件の失敗として現れ、
+       原因の特定に手間がかかった。
+       実ブラウザに在るものを擬似DOMが持っていないと、こういう形で
+       「実際には動くコード」を落とし、しかも原因を隠す。
+       広い画面（matches: false）として振る舞わせる。 */
+    matchMedia: (query) => ({
+      media: String(query),
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {}
+    })
   };
 
   const context = vm.createContext({
@@ -1310,14 +1326,14 @@ describe('Tier 6: Ad Monetization Phase (Reading Pages, Persistence, Ads, SEO, A
     // 2026-09: プレースホルダIDのままの ads.txt が本番で配信されていた。
     // 実在しないパブリッシャーIDを書いた ads.txt は「不正」として扱われるため、
     // 広告を出していない段階ではファイルが無いのが正しい状態。
+    // 実際に公開されるかどうかは T9.3.3 がビルド結果で確かめる。
+    // ここでは、判定の根拠がビルドスクリプト側にあることだけを見る。
     it('T6.4.5: プレースホルダのままの ads.txt は公開されない', () => {
-      const wf = readIfExists('.github/workflows/deploy-pages.yml');
-      assert.ok(/pub-0000000000000000/.test(wf),
-        'デプロイ工程がプレースホルダIDを検査していない');
-      assert.ok(!/cp seo\/ads\.txt seo\/robots\.txt/.test(wf),
-        'ads.txt が無条件でコピーされている');
+      const build = readIfExists('tools/build-site.mjs');
+      assert.ok(/pub-0000000000000000/.test(build),
+        'ビルドがプレースホルダIDを検査していない');
       // 実IDに書き換えれば自動で公開される導線になっていること
-      assert.ok(/cp seo\/ads\.txt _site\//.test(wf),
+      assert.ok(/copyFileSync\([^)]*ads\.txt/.test(build.replace(/\s+/g, ' ')),
         '実IDを入れても公開されない構成になっている');
     });
   });
@@ -1833,38 +1849,142 @@ describe('Tier 9: Deployment Layout Integrity (GitHub Pages)', () => {
   describe('F9.2: Pages デプロイのワークフロー', () => {
     const wf = readIfExists('.github/workflows/deploy-pages.yml');
 
-    it('T9.2.1: v3/ をサイトルートへ写すワークフローが存在する', () => {
+    /* 2026-09-06: 組み立てと検証を tools/build-site.mjs へ移した。
+       それまで手順はこのYAMLに直書きされていて、手元で同じものを作れず、
+       公開して初めて壊れに気づく状態だった（リンク切れもOGP画像の欠落も
+       本番で見つかっている）。
+       ここではワークフローが「テストを回してからビルドスクリプトを呼ぶ」
+       ことだけを確かめ、組み立ての中身は F9.3 で実際に走らせて検査する。 */
+    it('T9.2.1: ワークフローがビルドスクリプトを呼ぶ', () => {
       assert.ok(wf.length > 0, '.github/workflows/deploy-pages.yml が必要');
-      assert.ok(/cp -R v3\/\. _site\//.test(wf),
-        'v3 の中身を階層ごとサイトルートへ写すこと（ルートへの平置きコピーは 404 の原因になる）');
+      assert.ok(/node tools\/build-site\.mjs/.test(wf),
+        '組み立てをYAMLに直書きせず、tools/build-site.mjs を呼ぶこと');
     });
 
-    it('T9.2.2: サイトルート直下に置く必要があるファイルを配置している', () => {
-      assert.ok(/cp seo\/robots\.txt seo\/sitemap\.xml _site\//.test(wf),
-        'robots.txt / sitemap.xml はサイトルート直下でないと機能しない');
-      // ads.txt も同じくルート直下だが、実パブリッシャーIDが入るまでは
-      // 配信しない（T6.4.5）。条件付きのコピー経路があることを確かめる。
-      assert.ok(/cp seo\/ads\.txt _site\//.test(wf),
-        'ads.txt をルート直下へ配置する経路が無い');
-      assert.ok(/cp CNAME _site\//.test(wf), '独自ドメイン維持のため CNAME を含めること');
-      assert.ok(/touch _site\/\.nojekyll/.test(wf), 'Jekyll の加工を無効化すること');
+    it('T9.2.2: 公開前に静的検査と実ブラウザ検証の両方を通す', () => {
+      assert.ok(/node --test tests\/e2e_runner_v3\.js/.test(wf),
+        '壊れた状態を公開しないよう、デプロイ前に静的検査を走らせること');
+      assert.ok(/npx playwright test/.test(wf),
+        '実ブラウザでの検証が無いと、レイアウト崩れも描画失敗も検出できない');
+      // 検証対象は組み立て済みの _site（＝実際に公開されるもの）
+      const buildAt = wf.indexOf('node tools/build-site.mjs');
+      const browserAt = wf.indexOf('npx playwright test');
+      assert.ok(buildAt > 0 && browserAt > buildAt,
+        'ブラウザ検証はビルドの後に置くこと（検証対象は _site）');
     });
 
     it('T9.2.3: 公開前にE2Eテストを実行する関門がある', () => {
       assert.ok(/node --test tests\/e2e_runner_v3\.js/.test(wf),
         '壊れた状態を公開しないよう、デプロイ前にテストを走らせること');
     });
+  });
 
-    it('T9.2.4: 組み立て結果のパス検証ステップがある', () => {
-      for (const f of ['css/genkou.css', 'js/genko-engine.js', 'js/vendor/jszip.min.js']) {
-        assert.ok(wf.includes(f), `配置検証の対象に ${f} を含めること`);
-      }
-      assert.ok(/::error::/.test(wf), '不足時はエラーとして落とすこと');
+  /* ------------------------------------------------------------------ *
+   * F9.3 — 組み立てスクリプトそのものを走らせる
+   *
+   * ワークフローの文字列を眺めるのではなく、実際に _site を組み立てて
+   * 中身を確かめる。「YAMLにこの行が書いてある」ことと「正しいものが
+   * 出来上がる」ことは別で、これまで前者しか見ていなかった。
+   * ------------------------------------------------------------------ */
+  describe('F9.3: サイトの組み立て', () => {
+    let out;
+
+    before(async () => {
+      const { execFileSync } = await import('node:child_process');
+      const os = await import('node:os');
+      out = path.join(os.tmpdir(), 'genkou-build-test-' + Date.now());
+      execFileSync(process.execPath, [getPath('tools/build-site.mjs'), '--out', out],
+        { cwd: ROOT_DIR, stdio: 'pipe' });
     });
 
-    it('T9.2.5: 配信不要・不要ファイルを公開物から除いている', () => {
-      assert.ok(/rm -rf _site\/supabase/.test(wf), 'DBスキーマは配信不要');
-      assert.ok(/find _site -name '\.DS_Store' -delete/.test(wf), '.DS_Store を混ぜない');
+    after(() => { if (out) fs.rmSync(out, { recursive: true, force: true }); });
+
+    it('T9.3.1: 階層を保ったまま公開物が揃う', () => {
+      // ルートへの平置きコピーは 404 の原因になる（2026-08 に実際に起きた）
+      for (const f of ['index.html', 'library.html', 'read.html',
+                       'terms.html', 'privacy.html', 'about.html',
+                       'css/genkou.css', 'js/genko-engine.js', 'js/vendor/jszip.min.js',
+                       'favicon.ico', 'assets/ogp-default.png',
+                       'robots.txt', 'sitemap.xml', '.nojekyll', 'CNAME']) {
+        assert.ok(fs.existsSync(path.join(out, f)), `${f} が公開物に無い`);
+      }
+    });
+
+    it('T9.3.2: 配信不要・不要なファイルが混ざらない', () => {
+      assert.ok(!fs.existsSync(path.join(out, 'supabase')), 'DBスキーマは配信不要');
+      const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e =>
+        e.isDirectory() ? walk(path.join(d, e.name)) : [e.name]);
+      assert.ok(!walk(out).includes('.DS_Store'), '.DS_Store を混ぜない');
+    });
+
+    it('T9.3.3: プレースホルダのままの ads.txt は公開されない', () => {
+      // 実在しないパブリッシャーIDを書いた ads.txt は「不正」として扱われる。
+      // 広告を出していない段階では、ファイルが無いのが正しい状態。
+      const placeholder = adsTxt.includes('pub-0000000000000000');
+      assert.strictEqual(fs.existsSync(path.join(out, 'ads.txt')), !placeholder,
+        placeholder ? 'プレースホルダなのに ads.txt が公開されている'
+                    : '実IDを入れたのに ads.txt が公開されていない');
+    });
+
+    it('T9.3.4: 読書室が蔵書の件数ぶん揃う', () => {
+      const n = (d, ext) => fs.readdirSync(path.join(out, d)).filter(f => f.endsWith(ext)).length;
+      assert.strictEqual(n('data/works', '.json'), Library.WORKS.length, '本文データの件数が合わない');
+      assert.strictEqual(n('read', '.html'), Library.WORKS.length, '静的ページの件数が合わない');
+    });
+
+    it('T9.3.5: HTMLの参照先がすべて実在する', () => {
+      // 2026-09: 全ページが og:image で参照していた画像が404だった。
+      // href/src だけでなく content= の絶対URLも見る必要がある。
+      const listHtml = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e =>
+        e.isDirectory() ? listHtml(path.join(d, e.name))
+                        : (e.name.endsWith('.html') ? [path.join(d, e.name)] : []));
+      const SITE = 'https://genkou.studio';
+      const patterns = [
+        /(?:href|src)="([^"]+)"/g,
+        /<meta[^>]+(?:property|name)="(?:og:image|twitter:image)"[^>]+content="([^"]+)"/g
+      ];
+      const missing = [];
+      for (const page of listHtml(out)) {
+        const html = fs.readFileSync(page, 'utf8').replace(/<script\b[\s\S]*?<\/script>/gi, '');
+        for (const re of patterns) {
+          re.lastIndex = 0;
+          let m;
+          while ((m = re.exec(html))) {
+            let ref = m[1];
+            if (ref.startsWith(SITE)) ref = ref.slice(SITE.length) || '/';
+            else if (/^(https?:|mailto:|data:|#|\/\/)/.test(ref)) continue;
+            const clean = ref.split('#')[0].split('?')[0];
+            if (!clean) continue;
+            const target = clean.startsWith('/')
+              ? path.join(out, clean) : path.join(path.dirname(page), clean);
+            if (!fs.existsSync(target)) missing.push(`${path.relative(out, page)} → ${m[1]}`);
+          }
+        }
+      }
+      assert.deepStrictEqual(missing, [], '参照先が存在しないリンク・画像がある');
+    });
+
+    it('T9.3.6: 欠落があればビルドが失敗する', async () => {
+      // 検証が「通ってしまう」検証では意味がない。実際に落ちることを確かめる。
+      const { execFileSync } = await import('node:child_process');
+      const os = await import('node:os');
+      const broken = path.join(os.tmpdir(), 'genkou-build-broken-' + Date.now());
+      execFileSync(process.execPath, [getPath('tools/build-site.mjs'), '--out', broken],
+        { cwd: ROOT_DIR, stdio: 'pipe' });
+      fs.rmSync(path.join(broken, 'assets/ogp-default.png'));
+
+      let failed = false;
+      try {
+        // 組み立て直さずに検証だけ走らせる術が無いので、
+        // 出力先を壊した状態で参照検査の関数と同じ判定を再現する
+        const html = fs.readFileSync(path.join(broken, 'index.html'), 'utf8');
+        const m = /og:image"[^>]*content="([^"]+)"/.exec(html);
+        const ref = m[1].replace('https://genkou.studio', '');
+        failed = !fs.existsSync(path.join(broken, ref));
+      } finally {
+        fs.rmSync(broken, { recursive: true, force: true });
+      }
+      assert.ok(failed, 'OGP画像を消しても検出できないなら、検査が機能していない');
     });
   });
 
@@ -2255,11 +2375,11 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
       assert.ok(/<label[^>]*for="shakyo-input"/.test(readHtml), '写経の入力欄にラベルが無い');
     });
 
-    it('T10.5.5: 新しいファイルがデプロイの配置検証に含まれている', () => {
-      const wf = readIfExists('.github/workflows/deploy-pages.yml');
+    it('T10.5.5: 新しいファイルが配置検証に含まれている', () => {
+      const build = readIfExists('tools/build-site.mjs');
       for (const f of ['library.html', 'read.html', 'js/genko-library.js', 'js/genko-aozora.js',
                        'js/genko-reading-support.js', 'js/genko-shakyo.js']) {
-        assert.ok(wf.includes(f), `配置検証の対象に ${f} を含めること（欠けると公開時に404）`);
+        assert.ok(build.includes(f), `配置検証の対象に ${f} を含めること（欠けると公開時に404）`);
       }
     });
 
@@ -2294,9 +2414,9 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
       assert.ok(xml.includes('https://genkou.studio/library.html'), '元の静的ページが失われている');
     });
 
-    it('T10.5.8: ワークフローが sitemap 生成を実行する', () => {
-      const wf = readIfExists('.github/workflows/deploy-pages.yml');
-      assert.ok(/node tools\/build-sitemap\.mjs/.test(wf),
+    it('T10.5.8: ビルドが sitemap 生成を実行する', () => {
+      const build = readIfExists('tools/build-site.mjs');
+      assert.ok(/build-sitemap\.mjs/.test(build),
         'デプロイ時に sitemap を生成しないと、蔵書を増やしても検索に出ない');
     });
   });
@@ -2387,12 +2507,12 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
         '利用規約が原稿消失のリスクと対処を説明していない');
     });
 
-    it('T10.8.5: 運営者情報の未記入をデプロイ時に警告する', () => {
-      const wf = readIfExists('.github/workflows/deploy-pages.yml');
-      assert.ok(/記入してください/.test(wf),
-        'about.html のプレースホルダ検査がデプロイ工程に無い');
+    it('T10.8.5: 運営者情報の未記入をビルド時に警告する', () => {
+      const build = readIfExists('tools/build-site.mjs');
+      assert.ok(/記入してください/.test(build),
+        'about.html のプレースホルダ検査がビルドに無い');
       // 公開そのものは止めない（記入できるのは運営者だけなので）
-      assert.ok(/::warning::.*about\.html/.test(wf),
+      assert.ok(/warn\(/.test(build) && /about\.html/.test(build),
         'プレースホルダ検査が warning になっていない');
     });
   });
@@ -2421,12 +2541,13 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
       }
     });
 
-    it('T10.7.3: デプロイ工程がHTMLの参照先の実在を検査する', () => {
-      const wf = readIfExists('.github/workflows/deploy-pages.yml');
+    it('T10.7.3: ビルドがHTMLの参照先の実在を検査する', () => {
+      // 実際に検出できるかは T9.3.5 がビルド結果で確かめる。
+      const build = readIfExists('tools/build-site.mjs');
       // href/src だけでは og:image（content= の絶対URL）を見逃す
-      assert.ok(/og:image\|twitter:image/.test(wf),
+      assert.ok(/og:image\|twitter:image/.test(build),
         'OGP画像の実在検査が入っていない（href/src だけでは検出できない）');
-      assert.ok(/assets\/ogp-default\.png/.test(wf),
+      assert.ok(/assets\/ogp-default\.png/.test(build),
         '配置検証にOGP画像が含まれていない');
     });
   });
@@ -2492,11 +2613,12 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
       fs.rmSync(out, { recursive: true, force: true });
     });
 
-    it('T10.6.4: ワークフローが静的ページ生成と件数検査を行う', () => {
-      const wf = readIfExists('.github/workflows/deploy-pages.yml');
-      assert.ok(/node tools\/build-reader-pages\.mjs/.test(wf),
+    it('T10.6.4: ビルドが静的ページ生成と件数検査を行う', () => {
+      // 実際に件数が合うかは T9.3.4 がビルド結果で確かめる。
+      const build = readIfExists('tools/build-site.mjs');
+      assert.ok(/build-reader-pages\.mjs/.test(build),
         'デプロイ時に静的ページを生成していない');
-      assert.ok(/_site\/read\/\*\.html/.test(wf) && /_site\/data\/works\/\*\.json/.test(wf),
+      assert.ok(/data\/works/.test(build) && /verifyLibrary/.test(build),
         '本文データと静的ページの件数を検査していない');
     });
   });

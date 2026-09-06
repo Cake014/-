@@ -1,0 +1,37 @@
+name: 公開サイトの点検
+
+# デプロイ時のテストがいくら通っていても、公開後に外部要因で壊れることがある。
+#
+# 2026-09-06: 読書室が参照していた第三者のミラー
+# （github.com/aozorabunko/aozorabunko）がリポジトリごと消滅し、収録全72作品が
+# 404になって機能が停止した。こちらは何も変更していない。テストは192件すべて
+# 通ったままで、人が公開サイトを開くまで誰も気づけなかった。
+#
+# 本文の同梱によりその依存自体は無くしたが、「公開後に外から壊れる」ことは
+# また起きうる（ドメインの失効、Pages の障害、デプロイの部分的な失敗など）。
+# 定期的に外から叩いて、壊れていれば Actions の失敗として通知が届くようにする。
+
+on:
+  schedule:
+    - cron: "0 21 * * *" # 毎日 06:00 JST（21:00 UTC）
+  workflow_dispatch: {}
+
+# 同時に走らせても意味がない
+concurrency:
+  group: check-live-site
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+
+      - name: Node.js を用意
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 公開サイトを点検する
+        run: node tools/check-live-site.mjs https://genkou.studio
