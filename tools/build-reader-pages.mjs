@@ -86,12 +86,19 @@ function sourceToPlainHtml(source){
   return { html, truncated };
 }
 
-/** 雛形の相対パスを、1階層下から見て正しいルート基準のパスへ直す。 */
+/**
+ * 雛形の相対パスを、1階層下から見て正しいルート基準のパスへ直す。
+ *
+ * ページ名を列挙すると、ページを増やしたときに書き換え漏れが出る
+ * （実際に terms/privacy/about を足した際、生成ページから 404 になった）。
+ * 相対パスは種類で判定し、名前で列挙しない。
+ */
 function rebasePaths(html){
   return html
-    .replace(/(\b(?:href|src)=")(css\/|js\/|data\/|assets\/)/g, "$1/$2")
-    .replace(/(\bhref=")(index|library|works|work|submit|read)\.html(["#?])/g, "$1/$2.html$3")
-    .replace(/(\bfrom\s+")\.\/js\//g, '$1/js/');
+    // href="foo.html" / src="js/x.js" のような、スキーム無し・先頭スラッシュ無しの参照
+    .replace(/\b(href|src)="(?!\/|#|https?:|mailto:|data:)([^"]+)"/g, '$1="/$2"')
+    // ESモジュールの import
+    .replace(/(\bfrom\s+")\.\//g, '$1/');
 }
 
 /** head のメタ情報を、その作品のものに差し替える。 */

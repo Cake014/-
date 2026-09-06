@@ -1447,15 +1447,17 @@ describe('Tier 7: P1 Backlog (JSZip Local Bundling)', () => {
     // 実在ページの一覧を更新した。仕様の追加に伴う期待値の変更である。
     it('T7.2.2: every internal *.html link across the live pages points to one of the real, implemented pages', () => {
       const validTargets = new Set(['index.html', 'submit.html', 'works.html', 'work.html',
-                                    'library.html', 'read.html']);
+                                    'library.html', 'read.html',
+                                    'terms.html', 'privacy.html', 'about.html']);
       // 読書室の作品ページはビルド時に生成されるので、実在はここではなく
       // T10.6.3（生成された件数と中身）で検査する。
       const generatedReaderPage = /^\/?read\/[a-z0-9-]+\.html$/;
       const hrefRe = /href="([^"#]+\.html)[^"]*"/g;
-      for (const [name, html] of [['index.html', indexHtml], ['submit.html', submitHtml],
-                                  ['works.html', worksHtml], ['work.html', workHtml],
-                                  ['library.html', readIfExists('v3/library.html')],
-                                  ['read.html', readIfExists('v3/read.html')]]) {
+      // ページを手で並べると、増やしたときに検査から漏れる。実ファイルを列挙する。
+      const allPages = fs.readdirSync(getPath('v3')).filter(f => f.endsWith('.html'))
+        .map(f => [f, readIfExists('v3/' + f)]);
+      assert.ok(allPages.length >= 9, 'ページ数が想定より少ない');
+      for (const [name, html] of allPages) {
         // <script> の中はマークアップではない。JSが組み立てる文字列の断片まで
         // リンクとして拾うと、実際には存在しない行き先を報告してしまう。
         const markup = html.replace(/<script\b[\s\S]*?<\/script>/gi, '');
@@ -2309,6 +2311,92 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
    *
    * 同じ壊れ方を二度させないための検査をここに置く。
    * ------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------ *
+   * F10.8 — 法務ページ
+   *
+   * 2026-09-06 に追加。それまで利用規約もプライバシーポリシーも存在せず、
+   * 投稿フォームは「利用規約（掲示予定）に同意します」というチェックを
+   * 必須にしていた。内容の定まっていない規約への同意を求めていたことになる。
+   * AdSense 審査の必須要件でもある。
+   * ------------------------------------------------------------------ */
+  describe('F10.8: 利用規約・プライバシーポリシー・運営者情報', () => {
+    const terms = readIfExists('v3/terms.html');
+    const privacy = readIfExists('v3/privacy.html');
+    const about = readIfExists('v3/about.html');
+
+    it('T10.8.1: 3ページが存在し、実質的な内容を持つ', () => {
+      for (const [name, html] of [['terms.html', terms], ['privacy.html', privacy],
+                                  ['about.html', about]]) {
+        assert.ok(html.length > 2000, `${name} の内容が薄すぎる`);
+        assert.ok(/最終更新日/.test(html), `${name} に最終更新日が無い`);
+      }
+    });
+
+    it('T10.8.2: 全ページからプライバシーポリシーへ到達できる', () => {
+      // AdSense はどのページからも到達できることを求める。
+      // index.html はフルスクリーンのエディタでフッターが無いため、
+      // サイドバー末尾に置いてある。
+      const pages = fs.readdirSync(getPath('v3')).filter(f => f.endsWith('.html'));
+      for (const name of pages) {
+        const html = readIfExists('v3/' + name);
+        for (const target of ['privacy.html', 'terms.html', 'about.html']) {
+          if (name === target) continue;
+          assert.ok(html.includes(`href="${target}"`),
+            `${name} から ${target} へ行けない`);
+        }
+      }
+    });
+
+    /* プライバシーポリシーは「現在アクセス解析も広告も使っていない」と書いている。
+       設定を有効にしたのにこの記載を直し忘れると、事実と異なる説明を掲示したまま
+       計測・広告配信が始まってしまう。設定と記載の整合をここで縛る。 */
+    it('T10.8.3: 計測・広告の設定とプライバシーポリシーの記載が食い違わない', () => {
+      const ga4Enabled = !/GENKO_GA4_ID\s*=\s*null/.test(genkoConfigJs);
+      const adsEnabled = !/GENKO_ADSENSE_CLIENT\s*=\s*null/.test(genkoConfigJs);
+
+      const saysNoAnalytics = /本サイトは現在、アクセス解析ツールを使用していません/.test(privacy);
+      const saysNoAds = /本サイトは現在、広告を掲載していません/.test(privacy);
+
+      if (ga4Enabled) {
+        assert.ok(!saysNoAnalytics,
+          'GA4を有効にしたのに、プライバシーポリシーが「使用していません」のままになっている。' +
+          'privacy.html 第3条を更新してから有効にすること');
+      } else {
+        assert.ok(saysNoAnalytics, 'GA4未設定なのに、その旨の記載がプライバシーポリシーに無い');
+      }
+
+      if (adsEnabled) {
+        assert.ok(!saysNoAds,
+          '広告を有効にしたのに、プライバシーポリシーが「掲載していません」のままになっている。' +
+          'privacy.html 第4条を更新してから有効にすること');
+        assert.ok(!/pub-0000000000000000/.test(adsTxt),
+          '広告を有効にしたのに ads.txt がプレースホルダのまま');
+      } else {
+        assert.ok(saysNoAds, '広告未設定なのに、その旨の記載がプライバシーポリシーに無い');
+      }
+    });
+
+    it('T10.8.4: 原稿がブラウザ内にしか保存されないことを明記している', () => {
+      // 著作物を扱うサイトとして、書き手が最初に知りたいのはここ。
+      assert.ok(/ブラウザ/.test(privacy) && /送信され/.test(privacy),
+        'プライバシーポリシーが原稿の保存場所を説明していない');
+      assert.ok(/著作権.*利用者に帰属|利用者に帰属/.test(terms),
+        '利用規約が原稿の権利の帰属を明記していない');
+      // 消えうることの警告（localStorage は消える）
+      assert.ok(/書き出し|保存してください/.test(terms),
+        '利用規約が原稿消失のリスクと対処を説明していない');
+    });
+
+    it('T10.8.5: 運営者情報の未記入をデプロイ時に警告する', () => {
+      const wf = readIfExists('.github/workflows/deploy-pages.yml');
+      assert.ok(/記入してください/.test(wf),
+        'about.html のプレースホルダ検査がデプロイ工程に無い');
+      // 公開そのものは止めない（記入できるのは運営者だけなので）
+      assert.ok(/::warning::.*about\.html/.test(wf),
+        'プレースホルダ検査が warning になっていない');
+    });
+  });
+
   describe('F10.7: 共有と識別のためのアセット', () => {
     // 2026-09: 全6ページが og:image に assets/ogp-default.png を指していたが
     // ファイルが存在せず、X・note でのシェアカードが割れ続けていた。

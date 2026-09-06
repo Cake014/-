@@ -106,6 +106,7 @@ jobs:
           for f in \
             index.html submit.html works.html work.html \
             library.html read.html \
+            terms.html privacy.html about.html \
             css/genkou.css css/genko-reader.css \
             js/genko-engine.js js/genko-config.js js/genko-backend.js \
             js/genko-ads.js js/genko-analytics.js js/vendor/jszip.min.js \
@@ -184,6 +185,14 @@ jobs:
           if (bad) process.exit(1);
           console.log(`参照検査OK（${pages.length}ページ / ${checked}参照）`);
           NODE
+
+          # 運営者情報が未記入のまま公開されていないか。
+          # AdSense の審査では連絡が取れる窓口の掲載が必要で、
+          # プライバシーポリシーだけあっても連絡先が空では意味がない。
+          # ただしサイトの公開自体は止めない（記入は運営者にしかできない）。
+          if grep -q '記入してください' _site/about.html; then
+            echo "::warning::about.html の運営者名・連絡先が未記入です。AdSense審査の前に埋めてください"
+          fi
 
           [ "$missing" -eq 0 ] || exit 1
           echo "配置検証OK"
