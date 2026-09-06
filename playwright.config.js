@@ -38,14 +38,16 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } }
   ],
 
-  // 配信の前に必ず組み立て直す。
-  // ソースだけ直して _site を作り直し忘れると、古い成果物に対して検査することになり、
-  // 「直したはずのものが直っていない」という形で時間を溶かす（実際に踏んだ）。
-  // 素の静的ファイル配信にしているのは、公開先（GitHub Pages）と条件を近づけるため。
+  // 検査の前に必ず公開物を組み立て直す（tools/playwright-global-setup.mjs）。
+  // webServer 側で組み立てないのは、自分でサーバを立てているとき
+  // （reuseExistingServer）に組み立てが飛ばされてしまうため。
+  globalSetup: "./tools/playwright-global-setup.mjs",
+
+  // 素の静的ファイル配信。公開先（GitHub Pages）と同じ条件に近づける。
   webServer: {
-    command: `node tools/build-site.mjs && node tools/serve.mjs ${PORT}`,
+    command: `node tools/serve.mjs ${PORT}`,
     url: `http://127.0.0.1:${PORT}/index.html`,
-    reuseExistingServer: false,
-    timeout: 90_000
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000
   }
 });
