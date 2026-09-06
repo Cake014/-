@@ -8,7 +8,7 @@
 
 ## 0. 現在の状態（2026-08-07 時点）
 
-**現行の開発対象は `v3/` です。** リポジトリは `v1` / `v2` / `v3` の世代別構成になっており、`v3` が最新（詳細は §2）。
+**開発対象は `v3/` です。** かつて `v1` / `v2` を世代別に残していたが、どこからもリンクされておらず、共有ファイル（`seo/sitemap.xml` など）を変えるたびに旧世代のテストだけが落ちる状態だったため、2026-09-06 に削除した（必要なら `git log -- v2` から取り出せる）。
 
 | 項目 | 状態 |
 |---|---|
@@ -21,7 +21,7 @@
 | 収益化基盤 | 完成（未設定時は安全に無効）。`ads.txt`、閲覧ページ限定の遅延読み込み広告枠、GA4アクセス解析、OGP/sitemap.xml/robots.txt |
 | 法務ページ（`v3/terms.html` / `v3/privacy.html` / `v3/about.html`） | **完成（2026-09-06）。** 利用規約・プライバシーポリシー・運営者情報。全ページのフッター（エディタはサイドバー末尾）から到達できる。**`about.html` の運営者名・連絡先はプレースホルダのままなので、AdSense 審査の前に記入すること**（デプロイ時に警告が出る） |
 | デザインシステム（`v3/css/genkou.css`） | 完成。ダークテーマ、ゴールドアクセント (`--accent: hsl(42, 72%, 58%)`)、Noto Serif/Sans JP フォント |
-| テストインフラ | **2層構成（2026-09-06〜）。** 静的検査 v3: 207/207・v2: 114/114（`tests/e2e_runner_*.js`、実ブラウザなし）＋ **実ブラウザのスモークテスト 37/37**（`tests/browser/`、Playwright、desktop/mobile）。加えて公開サイトの日次点検（`tools/check-live-site.mjs`）。§6 参照 |
+| テストインフラ | **2層構成（2026-09-06〜）。** 静的検査 217/217（`tests/e2e_runner_v3.js`、実ブラウザなし）＋ **実ブラウザのスモークテスト 41/41**（`tests/browser/`、Playwright、desktop/mobile）。加えて公開サイトの日次点検（`tools/check-live-site.mjs`）。§6 参照 |
 | バックエンド（Supabase） | **コード側は完成。ただし実際のSupabaseプロジェクト作成・APIキー設定はユーザー自身が未実施**（`v3/js/genko-config.js` は全項目 `null` のまま＝安全な無効状態） |
 | 広告（AdSense）・アクセス解析（GA4） | **コード側は完成。ただし実際のクライアントID／測定IDの設定はユーザー自身が未実施** |
 | 公開サイト（genkou.studio） | **要対応。** 2026-08-03時点でリポジトリのファイルが平置きされており、CSS/JSが全て404でエディタが動作しない状態。修正用のデプロイワークフローは用意済みだが、**リポジトリの push と Pages 設定の変更が未実施**（手順は `docs/DEPLOY.md`） |
@@ -122,17 +122,6 @@ Supabase への接続も試みない。`false` に戻すときは、3ページ�
 .
 ├── README.md                       このファイル（プロジェクト全体の開発サマリー・引き継ぎ資料）
 │
-├── v1/                             (旧型プロトタイプ)
-│   └── index.html                  ※未使用の古い試作ファイル。どのページからもリンクされていない残骸
-│
-├── v2/                             (凍結版 v2.1.0 — 収益化フェーズ完了時点のスナップショット)
-│   ├── index.html                  組版エンジンを埋め込んだままの旧構成
-│   ├── submit.html / works.html / work.html
-│   ├── css/ (genkou.css, genko-reader.css)
-│   ├── js/  (genko-engine.js, genko-backend.js, genko-ads.js, genko-analytics.js,
-│   │         genko-config.js, vendor/jszip.min.js)
-│   └── supabase/schema.sql
-│
 ├── v3/                             ★ 現行開発版（v2 を丸ごとコピーして出発）
 │   ├── index.html                  縦書き原稿執筆エディタ本体
 │   │                               4-A でエンジンの埋め込みを廃し ES モジュール読み込みに変更
@@ -183,19 +172,24 @@ Supabase への接続も試みない。`false` に戻すときは、3ページ�
 │   └── build-reader-pages.mjs      read.html を雛形に /read/〈作品ID〉.html を生成（デプロイ時に実行）
 │
 ├── tests/
-│   ├── e2e_runner.js               v2 向け回帰テスト（114ケース）
-│   ├── e2e_runner_v3.js            ★ v3 向け回帰テスト（192ケース）
+│   ├── e2e_runner_v3.js            ★ 静的検査（217ケース、実ブラウザなし）
+│   ├── browser/
+│   │   └── smoke.spec.js           ★ 実ブラウザでのスモークテスト（Playwright、41ケース）
 │   └── golden/
 │       └── genko-engine.golden.json  4-A の統合前に採取した組版出力の基準データ（9ケース）
 │
+├── playwright.config.js            実ブラウザ検証の設定（検証対象は組み立て済みの _site）
+├── package.json                    テストとビルドのためだけの依存。公開物（v3/）に依存は無い
+│
 └── .github/workflows/
     ├── deploy-pages.yml            ★ v3/ を GitHub Pages へ自動デプロイ（テスト通過が条件）
-    └── keep-supabase-awake.yml     Supabase無料枠の7日間無アクセス自動停止を防ぐ定期ping（GitHub Actions、無料枠内）
+    ├── check-live-site.yml         公開サイトの日次点検（外部要因での破損を検出する）
+    └── keep-supabase-awake.yml     Supabase無料枠の7日間無アクセス自動停止を防ぐ定期ping（現在は投稿凍結中のため実質待機）
 ```
 
-**世代の扱い**: `v3` が現行の開発対象。`v2` は比較用に凍結してあり、変更しない（`tests/e2e_runner.js` が v2 を検証し続ける）。`v1` は初期の雛形で、どこからもリンクされていない歴史的資料。
-
-**テストの重複について**: `e2e_runner.js` と `e2e_runner_v3.js` は共通部分が大きく重複している。世代を増やすたびに重複が増える構造なので、`v4` を作る際は共通ハーネスの切り出しを検討すること。
+**世代の扱い**: 開発対象は `v3` のみ。かつて `v1` / `v2` を世代別に残していたが、2026-09-06 に削除した。
+どこからもリンクされておらず、`seo/sitemap.xml` のような共有ファイルを変えるたびに旧世代のテストだけが
+落ちる状態で、維持コストだけを払っていたため。必要なら `git log -- v2` から取り出せる。
 
 ### 公開サイトへのデプロイ
 
@@ -385,19 +379,18 @@ DBスキーマ（`supabase/schema.sql`）:
 
 ```bash
 # 1. 静的検査（HTMLを文字列として読む。実ブラウザは起動しない）
-node --test tests/e2e_runner_v3.js   # 現行の v3（207ケース）
-node --test tests/e2e_runner.js      # 凍結版の v2（114ケース）
+node --test tests/e2e_runner_v3.js   # 217ケース
 
 # 2. 実ブラウザでのスモークテスト（_site を配信して Chromium で開く）
 npm ci                                # 初回のみ
 npx playwright install chromium       # 初回のみ
 node tools/build-site.mjs             # 検証対象の _site を作る
-npx playwright test                   # 37ケース（desktop / mobile）
+npx playwright test                   # 41ケース（desktop / mobile）
 ```
 
 ### 6.1 なぜ2層あるのか
 
-**1層目**（`tests/e2e_runner_*.js`）は Node.js 標準の `node:test` / `node:assert` だけで動く。
+**1層目**（`tests/e2e_runner_v3.js`）は Node.js 標準の `node:test` / `node:assert` だけで動く。
 DOM模擬環境はテストファイル内の手製 `MockNode` クラス・`createVmSandbox` 関数。
 組版アルゴリズム、データの整合、ファイルの中身といった「文字列として確かめられること」を見る。
 依存が無く速いので、変更のたびに気軽に回せる。
@@ -490,7 +483,6 @@ v3 は **Tier 1〜10、合計192ケース、全件PASS**（複数回連続実行
 - **原稿は1本しか保持できない**: `localStorage` の `genkou-draft` 単一キー。複数作品・章立て・版履歴は 4-B（IndexedDB移行）以降で対応予定。**現状はブラウザのサイトデータ削除で原稿が失われる**ため、こまめな txt/docx 書き出しを推奨
 - **長編での再レイアウト性能は未最適化**: 入力のたびに全文を再組版している。差分レイアウト（W-15）は計画に含むが未着手
 - **`v3/index.html` は `file://` で直接開けない**: ES モジュール化に伴う制約（§3.1）。簡易サーバ経由で開くこと
-- **テストランナーが v2/v3 で重複**: `v4` を作る際は共通ハーネスの切り出しを検討すること（§2）
 - **読書室の収録が7作家72作品にとどまる**: 実在を1件ずつ確認できた範囲のみ収録している。梶井基次郎・江戸川乱歩・坂口安吾・泉鏡花・正岡子規・寺田寅彦などは未収録。追加は `js/genko-library.js` に項目を足すだけでよいが、**必ず青空文庫の作家別作品リストで作品IDを確認してから**足すこと（T10.1.3 が形式は検査するが、実在までは検査できない）
 - **読書室が外部サービスに依存する**: 本文は jsDelivr 経由で GitHub のミラーから取得している。jsDelivr かミラーが停止すると本文を読めない。図書カードへの外部リンクは常に表示しているので、その場合は青空文庫本体で読める
 - **本文キャッシュがメモリのみ**: 同一セッション内では再取得しないが、ページを閉じると消える。オフライン読書には対応していない。4-B（IndexedDB移行）でこの層に載せ替える予定

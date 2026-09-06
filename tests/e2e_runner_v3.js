@@ -287,6 +287,13 @@ function parseHtmlTree(htmlStr) {
 // --- Browser Sandbox VM Factory ---
 function createVmSandbox(htmlContent, sharedStorage = null) {
   const storage = sharedStorage || new Map();
+
+  /* 印刷前の確認モーダル（2026-09-06 追加）を既に閉じた状態にしておく。
+     印刷ボタンは初回だけ確認を挟むので、これが無いと印刷まわりの検査が
+     すべて「モーダルが開いただけ」になる。確認モーダル自体の挙動は
+     T5.8 が seed せずに検査する。 */
+  if (!sharedStorage) storage.set('genkou-print-guide-ack', '1');
+
   const localStorageMock = {
     getItem: (key) => storage.get(String(key)) || null,
     setItem: (key, val) => storage.set(String(key), String(val)),
@@ -562,8 +569,15 @@ describe('Tier 1: Feature Coverage Tests', () => {
       assert.ok(readmeContent.includes('JIS X 4051'), 'README must document JIS X 4051 rules');
     });
 
-    it('T1.4.6: README.md provides clear test execution quickstart instructions', () => {
-      assert.ok(readmeContent.includes('node --test tests/e2e_runner.js'), 'README must include test runner command');
+    it('T1.4.6: README にテストの実行方法が書かれている', () => {
+      // 2層あることと、両方の回し方が書かれていること。
+      // 片方だけでは、2026-09 に4件同時に見逃したのと同じ状態に戻る。
+      assert.ok(readmeContent.includes('node --test tests/e2e_runner_v3.js'),
+        '静的検査の実行方法が書かれていない');
+      assert.ok(readmeContent.includes('npx playwright test'),
+        '実ブラウザ検証の実行方法が書かれていない');
+      assert.ok(readmeContent.includes('node tools/check-live-site.mjs'),
+        '公開サイトの点検方法が書かれていない');
     });
   });
 
@@ -1131,6 +1145,97 @@ describe('Tier 5: P0 Change Request Acceptance (REQ-P0-01〜06)', () => {
   it('T5.6: REQ-P0-06 — 5MB size guidance is shown as manual/informational, not an automatic check', () => {
     assert.ok(indexHtml.includes('5MB'), 'index.html must mention the 5MB size guidance');
     assert.ok(indexHtml.includes('ご自身でご確認'), 'guidance must be framed as a manual check (no byte-size computation exists)');
+  });
+
+  /* 2026-09-06 追加。
+     玄稿のPDFはブラウザの印刷機能で作るため、用紙サイズと余白は @page で指定できても、
+     「ヘッダーとフッター」だけは利用者が切らないとURLと日付が全ページに印字される。
+     応募原稿にそれが載るのは致命的で、しかも初めて使う人は設定の存在を知らない。
+     「文学賞にそのまま提出できる」という中核の訴求が、利用者の設定操作に委ねられていた。 */
+  it('T5.8: 初回の印刷では確認を挟み、URLの印字を防ぐ注意を出す', () => {
+    // 確認済みフラグを持たない、まっさらな状態から始める
+    const fresh = createVmSandbox(indexHtml, new Map());
+    const guide = fresh.getOrCreateElement('printGuide');
+
+    fresh.getOrCreateElement('btnSubPdf').dispatchEvent('click');
+
+    assert.ok(guide.classList.contains('on'), '初回の印刷で確認が出ていない');
+    assert.ok(!fresh.window._printed, '確認より先に印刷が走っている');
+
+    // 注意の中身：これが無いと確認を出す意味がない
+    assert.ok(/ヘッダーとフッター/.test(indexHtml), '「ヘッダーとフッター」への言及が無い');
+    assert.ok(/URLと日付/.test(indexHtml), 'URLと日付が印字されることの説明が無い');
+
+    // 「印刷に進む」で実際に印刷へ移ること
+    fresh.getOrCreateElement('pgGo').dispatchEvent('click');
+    assert.ok(!guide.classList.contains('on'), '確認が閉じていない');
+  });
+
+  it('T5.8b: 「次回から表示しない」を選ぶと以降は確認を挟まない', () => {
+    const store = new Map();
+    const first = createVmSandbox(indexHtml, store);
+    first.getOrCreateElement('btnPdf').dispatchEvent('click');
+    first.getOrCreateElement('pgNoAsk').checked = true;
+    first.getOrCreateElement('pgGo').dispatchEvent('click');
+    assert.strictEqual(store.get('genkou-print-guide-ack'), '1',
+      '「次回から表示しない」が保存されていない');
+
+    // 同じ保存領域で開き直すと、確認は出ずに印刷へ進む
+    const second = createVmSandbox(indexHtml, store);
+    second.getOrCreateElement('btnPdf').dispatchEvent('click');
+    assert.ok(!second.getOrCreateElement('printGuide').classList.contains('on'),
+      '2回目にも確認が出ている');
+  });
+
+  it('T5.8c: 利用規約が印刷設定による差異を免責として明記している', () => {
+    const terms = readIfExists('v3/terms.html');
+    assert.ok(/ヘッダーとフッター/.test(terms),
+      '出力がブラウザの印刷設定に左右されることを利用規約が説明していない');
+    assert.ok(/募集要項/.test(terms),
+      '応募規定の確認は利用者側で行う旨が書かれていない');
+  });
+
+  /* 2026-09-06 追加。
+     genkou.studio のルートURLはこのエディタで、開くといきなり羅生門入りの
+     原稿用紙が出る。「これは何か」「無料か」「書いたものはどこへ行くのか」が
+     分からないまま書き始められる人は少ない。最後の1点は、著作物を扱う道具として
+     最初に伝えるべきことになる。 */
+  it('T5.9: はじめて開いたときだけ案内を出す', () => {
+    const store = new Map();
+    store.set('genkou-print-guide-ack', '1');   // 印刷確認とは独立に検査する
+    const first = createVmSandbox(indexHtml, store);
+    assert.ok(first.getOrCreateElement('intro').classList.contains('on'),
+      '初回の訪問で案内が出ていない');
+
+    first.getOrCreateElement('introGo').dispatchEvent('click');
+    assert.ok(!first.getOrCreateElement('intro').classList.contains('on'), '案内が閉じない');
+    assert.strictEqual(store.get('genkou-intro-seen'), '1', '閉じたことが記録されていない');
+
+    // 2回目は出ない。「開いたらすぐ書ける」という強みを損なわないため。
+    const second = createVmSandbox(indexHtml, store);
+    assert.ok(!second.getOrCreateElement('intro').classList.contains('on'),
+      '2回目にも案内が出ている');
+  });
+
+  it('T5.9b: 下書きが残っている人には案内を出さない', () => {
+    // 以前から使っている人にとっては、ある日突然出る案内でしかない
+    const store = new Map();
+    store.set('genkou-print-guide-ack', '1');
+    store.set('genkou-draft', '書きかけの原稿');
+    const s2 = createVmSandbox(indexHtml, store);
+    assert.ok(!s2.getOrCreateElement('intro').classList.contains('on'),
+      '下書きがあるのに案内が出ている');
+  });
+
+  it('T5.9c: 案内が原稿の保存先を最初に伝えている', () => {
+    // 著作物を預ける先として、書き手が最初に知りたいのはここ
+    const intro = /<div class="overlay" id="intro">[\s\S]*?<\/div>\s*<\/div>/.exec(indexHtml);
+    assert.ok(intro, '案内のマークアップが無い');
+    const text = intro[0].replace(/<[^>]+>/g, '');
+    assert.ok(/ブラウザの中だけ/.test(text), '保存先の説明が無い');
+    assert.ok(/送信されません/.test(text), '外部送信しないことの明示が無い');
+    assert.ok(/消え/.test(text) && /書き出/.test(text), '消失のリスクと対処が書かれていない');
+    assert.ok(/料金もありません|無料/.test(text), '無料であることが書かれていない');
   });
 
   it('T5.7: REQ-P0-02 — the A4縦20mm @page rule is injected only for the submission print, and the existing A4横8mm rule for 原稿用紙PDF（印刷）is untouched', () => {

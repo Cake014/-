@@ -360,6 +360,85 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
 
 <textarea id="ta" aria-label="原稿本文" role="textbox" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
 
+<!-- はじめて開いた人への案内。
+     genkou.studio のルートURLはこのエディタで、開くといきなり羅生門入りの原稿用紙が出る。
+     「これは何か」「無料か」「書いたものはどこへ行くのか」が分からないまま
+     文章を書き始められる人は少ない。とくに最後の1点は、著作物を扱う道具として
+     最初に伝えるべきことになる。
+     一度閉じれば二度と出ない（localStorage に記録する）ので、
+     「開いたらすぐ書ける」という現在の強みは損なわない。 -->
+<div class="overlay" id="intro"><div class="modal" style="max-width:560px">
+  <h2 style="font-size:19px; margin-bottom:14px">玄稿へようこそ</h2>
+
+  <p style="margin:0 0 14px; line-height:1.9">
+    ブラウザだけで、縦書きの原稿用紙に書けます。
+    登録も、インストールも、料金もありません。
+  </p>
+
+  <table style="margin-bottom:4px">
+    <tr>
+      <th style="width:8.5em">できること</th>
+      <td>禁則処理・ルビ・傍点・縦中横に対応した本格的な組版。
+          原稿用紙PDF・<b>応募用PDF（A4縦）</b>・Word・テキストで書き出せます</td>
+    </tr>
+    <tr>
+      <th>原稿の保存先</th>
+      <td><b>この端末のブラウザの中だけです。</b>
+          外部へ送信されません。運営者も読めません。<br>
+          <span class="hint" style="margin:4px 0 0">
+            そのぶん、ブラウザのデータを消すと原稿も消えます。
+            大切な原稿は書き出してお手元にも残してください。
+          </span></td>
+    </tr>
+    <tr>
+      <th>読書室</th>
+      <td>著作権の切れた名作72作品を、同じ縦書きで読んだり書き写したりできます</td>
+    </tr>
+  </table>
+
+  <p class="hint" style="margin-top:14px">
+    いま画面に出ているのは芥川龍之介『羅生門』の冒頭です。そのまま書き換えて構いません。
+  </p>
+
+  <p style="margin-top:18px; display:flex; gap:8px; justify-content:flex-end; align-items:center">
+    <a href="about.html" class="nav-link" style="margin-right:auto; font-size:12px">このサイトについて</a>
+    <button class="primary" id="introGo">書きはじめる</button>
+  </p>
+</div></div>
+
+<!-- 印刷前の確認。
+     PDFはブラウザの印刷機能で作るため、用紙サイズと余白は玄稿が @page で指定できても、
+     「ヘッダーとフッター」だけは利用者が切らないとURLと日付が全ページに印字される。
+     応募原稿にそれが載るのは致命的なので、初回だけ必ず目に入るようにする。 -->
+<div class="overlay" id="printGuide"><div class="modal">
+  <h2 id="pgTitle">PDFとして保存する前に</h2>
+  <p class="hint" style="font-size:12.5px">
+    玄稿のPDFは、ブラウザの印刷機能を使って作ります。
+    印刷ダイアログが開いたら、次を確認してください。
+  </p>
+  <table>
+    <tr><th>項目</th><th>設定</th></tr>
+    <tr><td>送信先／プリンタ</td><td><b>PDFに保存</b> を選ぶ</td></tr>
+    <tr><td><b>ヘッダーとフッター</b></td>
+        <td><b>チェックを外す</b><br>
+            <span class="hint">外さないと、全ページの端にURLと日付が印字されます。
+            応募原稿では特に注意してください。</span></td></tr>
+    <tr><td>用紙サイズ</td><td id="pgPaper">A4</td></tr>
+    <tr><td>余白</td><td>「デフォルト」のまま<br>
+        <span class="hint">余白は玄稿側で指定しています。ここで変えると崩れます。</span></td></tr>
+    <tr><td>背景のグラフィック</td><td>原稿用紙の罫線を出す場合は<b>チェックを入れる</b></td></tr>
+  </table>
+  <p style="margin-top:14px">
+    <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer">
+      <input type="checkbox" id="pgNoAsk"> <span class="hint" style="margin:0">次回から表示しない</span>
+    </label>
+  </p>
+  <p style="margin-top:14px; display:flex; gap:8px; justify-content:flex-end">
+    <button id="pgCancel">やめる</button>
+    <button class="primary" id="pgGo">印刷に進む</button>
+  </p>
+</div></div>
+
 <div class="overlay" id="overlay"><div class="modal">
   <h2>記法と組版ルールについて</h2>
   <p><b>入力記法（青空文庫記法の部分実装）</b></p>
@@ -1203,7 +1282,7 @@ document.getElementById("btnTxt").onclick = () => {
 /* --- 原稿用紙PDF（ブラウザの印刷 → PDF保存） --- */
 let isPrinting = false;
 window.isPrinting = false;
-document.getElementById("btnPdf").onclick = () => {
+function printManuscript(){
   if (isPrinting) return;
   isPrinting = true;
   window.isPrinting = true;
@@ -1229,7 +1308,7 @@ document.getElementById("btnPdf").onclick = () => {
   };
   window.addEventListener("afterprint", restore);
   setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 150);
-};
+}
 
 /* --- 応募用PDF（A4縦・余白20mm・ノンブル付き。梗概＋本文を1ファイルに結合して印刷） --- */
 const subRoot = document.getElementById("subRoot");
@@ -1315,7 +1394,7 @@ function setSubPageStyle(on){
 
 let isPrintingSub = false;
 window.isPrintingSub = false;
-document.getElementById("btnSubPdf").onclick = () => {
+function printSubmission(){
   if (isPrintingSub) return;
   isPrintingSub = true;
   window.isPrintingSub = true;
@@ -1374,7 +1453,75 @@ document.getElementById("btnSubPdf").onclick = () => {
   };
   window.addEventListener("afterprint", restore);
   setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 150);
-};
+}
+
+/* 印刷前の確認。
+   PDFはブラウザの印刷機能で作るため、「ヘッダーとフッター」を利用者が切らないと
+   URLと日付が全ページに印字される。応募原稿にそれが載るのは致命的なので、
+   初回は必ず確認を挟む。2回目以降は「次回から表示しない」で省ける。 */
+const PRINT_GUIDE_KEY = "genkou-print-guide-ack";
+
+function printGuideAcked(){
+  try { return localStorage.getItem(PRINT_GUIDE_KEY) === "1"; }
+  catch(e){ return false; }   // localStorage が使えない環境では毎回出す
+}
+
+function withPrintGuide(paperLabel, run){
+  if (printGuideAcked()) { run(); return; }
+
+  const box = document.getElementById("printGuide");
+  const paper = document.getElementById("pgPaper");
+  const noAsk = document.getElementById("pgNoAsk");
+  if (!box || !paper){ run(); return; }   // 万一マークアップが無くても印刷はできる
+
+  paper.textContent = paperLabel;
+  box.classList.add("on");
+
+  const close = () => {
+    box.classList.remove("on");
+    document.getElementById("pgGo").onclick = null;
+    document.getElementById("pgCancel").onclick = null;
+  };
+
+  document.getElementById("pgGo").onclick = () => {
+    if (noAsk && noAsk.checked){
+      try { localStorage.setItem(PRINT_GUIDE_KEY, "1"); } catch(e){ /* 保存できなくても進む */ }
+    }
+    close();
+    run();
+  };
+  document.getElementById("pgCancel").onclick = close;
+}
+
+document.getElementById("btnPdf").onclick =
+  () => withPrintGuide("A4（横）", printManuscript);
+document.getElementById("btnSubPdf").onclick =
+  () => withPrintGuide("A4（縦）", printSubmission);
+
+/* はじめて開いたときだけ案内を出す。2回目以降は何も起きない。
+   下書きが既にある＝以前から使っている人にも出さない。 */
+(function showIntroOnce(){
+  const INTRO_KEY = "genkou-intro-seen";
+  const box = document.getElementById("intro");
+  const go = document.getElementById("introGo");
+  if (!box || !go) return;
+
+  let seen = true;
+  try {
+    seen = localStorage.getItem(INTRO_KEY) === "1" || localStorage.getItem(DRAFT_KEY) !== null;
+  } catch(e){
+    seen = true;   // localStorage が読めない環境では出さない（毎回出るのが最悪なため）
+  }
+  if (seen) return;
+
+  box.classList.add("on");
+  go.onclick = () => {
+    box.classList.remove("on");
+    try { localStorage.setItem(INTRO_KEY, "1"); } catch(e){ /* 保存できなくても閉じる */ }
+    const ta = document.getElementById("ta");
+    if (ta) ta.focus();
+  };
+})();
 
 /* --- .docx（縦書き・ルビ・傍点・縦中横つき OOXML） --- */
 function xesc(s){

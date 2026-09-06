@@ -21,6 +21,23 @@ const SAMPLE_WORKS = [
   { id: "soseki-wagahai", title: "吾輩は猫である", author: "夏目漱石" }  // 380,811字の長編
 ];
 
+/**
+ * 初回案内を「見た」状態にしてからページを開く。
+ *
+ * エディタは初回訪問時に案内を出す。案内そのものの検査（下の「初回案内」）以外では、
+ * 毎回それを閉じる操作が挟まると何を検査しているのか分からなくなるので、
+ * 訪問前に既読の印を入れておく。
+ */
+async function gotoEditor(page, url = "/index.html"){
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("genkou-intro-seen", "1");
+      localStorage.setItem("genkou-print-guide-ack", "1");
+    } catch (e) { /* 保存できない環境でも続行 */ }
+  });
+  await page.goto(url);
+}
+
 /** そのページで起きたコンソールエラーとページエラーを集める。 */
 function collectErrors(page){
   const errors = [];
@@ -32,7 +49,7 @@ function collectErrors(page){
 test.describe("エディタ", () => {
   test("原稿用紙が実際に描画され、初期テキストが組まれる", async ({ page }) => {
     const errors = collectErrors(page);
-    await page.goto("/index.html");
+    await gotoEditor(page);
 
     // 組版結果は絶対配置の1文字ずつの要素として出る。
     // 「スクリプトが動いた」ではなく「文字が置かれた」ところまで見る。
@@ -50,7 +67,7 @@ test.describe("エディタ", () => {
     // 2026-09: エディタには印刷用以外のメディアクエリが1つも無く、
     // 375px幅ではロゴもサイドバーも画面外へはみ出していた。
     // note/X からの流入は大半がスマートフォン。
-    await page.goto("/index.html");
+    await gotoEditor(page);
     await page.waitForTimeout(500);
 
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
@@ -63,7 +80,7 @@ test.describe("エディタ", () => {
 
   test("狭い画面では設定パネルが畳まれ、開閉できる", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile", "狭い画面でのみ意味がある");
-    await page.goto("/index.html");
+    await gotoEditor(page);
 
     const side = page.locator("#side");
     const btn = page.locator("#btnSide");
@@ -88,7 +105,7 @@ test.describe("エディタ", () => {
 
   test("広い画面では設定パネルが常に開いている", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "広い画面でのみ意味がある");
-    await page.goto("/index.html");
+    await gotoEditor(page);
     await expect(page.locator("#side")).toBeVisible();
     await expect(page.locator("#btnSide")).toBeHidden();
   });
@@ -97,7 +114,7 @@ test.describe("エディタ", () => {
     test.skip(testInfo.project.name !== "mobile", "タッチ入力の確認");
     // 不可視の textarea を入力受け皿にする構造のため、タップでフォーカスが
     // 入らなくなると、画面は正常に見えたまま一文字も打てなくなる。
-    await page.goto("/index.html");
+    await gotoEditor(page);
     await page.waitForTimeout(500);
 
     const before = Number((await page.locator("#stChars").innerText()).replace(/,/g, ""));
@@ -110,8 +127,46 @@ test.describe("エディタ", () => {
       .toBe(before + 3);
   });
 
-  test("法務ページへ到達できる", async ({ page }) => {
+  test("初回だけ案内が出て、閉じたら二度と出ない", async ({ page }) => {
+    // 素の状態（既読の印を入れずに）開く
     await page.goto("/index.html");
+
+    const intro = page.locator("#intro");
+    await expect(intro).toBeVisible();
+
+    // 著作物を扱う道具として、最初に伝えるべきは保存先
+    await expect(intro).toContainText("ブラウザの中だけ");
+    await expect(intro).toContainText("送信されません");
+
+    await page.locator("#introGo").click();
+    await expect(intro).toBeHidden();
+
+    // 開き直しても出ない。「開いたらすぐ書ける」という強みを損なわないため。
+    await page.reload();
+    await expect(page.locator("#intro")).toBeHidden();
+  });
+
+  test("初回の印刷では確認が出る", async ({ page }) => {
+    // PDFはブラウザの印刷機能で作るため、「ヘッダーとフッター」を切らないと
+    // URLと日付が全ページに印字される。応募原稿では致命的になる。
+    await page.addInitScript(() => {
+      try { localStorage.setItem("genkou-intro-seen", "1"); } catch (e) {}
+    });
+    await page.goto("/index.html");
+
+    await page.locator("#btnSubPdf").click();
+    const guide = page.locator("#printGuide");
+    await expect(guide).toBeVisible();
+    await expect(guide).toContainText("ヘッダーとフッター");
+    await expect(guide).toContainText("URLと日付");
+    await expect(page.locator("#pgPaper")).toHaveText("A4（縦）");
+
+    await page.locator("#pgCancel").click();
+    await expect(guide).toBeHidden();
+  });
+
+  test("法務ページへ到達できる", async ({ page }) => {
+    await gotoEditor(page);
     for (const href of ["/privacy.html", "/terms.html", "/about.html"]) {
       await expect(page.locator(`a[href="${href.slice(1)}"], a[href="${href}"]`).first())
         .toHaveCount(1);
