@@ -21,9 +21,6 @@
  *   青空文庫のファイルは Shift_JIS。TextDecoder("shift_jis") で復号する。
  */
 
-/** GitHub 公式ミラーの CDN。末尾にスラッシュを付けない。 */
-export const AOZORA_CDN = "https://cdn.jsdelivr.net/gh/aozorabunko/aozorabunko@master";
-
 /** 出典表示・外部リンク用の青空文庫本体。 */
 export const AOZORA_SITE = "https://www.aozora.gr.jp";
 
@@ -32,19 +29,14 @@ export function pad6(n){
   return String(n).padStart(6, "0");
 }
 
-/** 図書カードのURL（CDN側。本文ファイル名の解決に使う）。 */
-export function cardUrl(personId, workId){
-  return AOZORA_CDN + "/cards/" + pad6(personId) + "/card" + workId + ".html";
-}
-
-/** 図書カードのURL（青空文庫本体。出典として利用者に見せる）。 */
+/** 図書カードのURL。出典として利用者に見せるほか、ビルド時取得の起点にもなる。 */
 export function cardPageUrl(personId, workId){
   return AOZORA_SITE + "/cards/" + pad6(personId) + "/card" + workId + ".html";
 }
 
-/** 本文XHTMLのURL（CDN側）。 */
-export function textUrl(personId, fileName){
-  return AOZORA_CDN + "/cards/" + pad6(personId) + "/files/" + fileName;
+/** 本文XHTMLのURL。ビルド時取得（tools/fetch-aozora.mjs）でのみ使う。 */
+export function textFileUrl(personId, fileName){
+  return AOZORA_SITE + "/cards/" + pad6(personId) + "/files/" + fileName;
 }
 
 /**
@@ -177,75 +169,55 @@ export function convertXhtml(xhtml){
 }
 
 /* ------------------------------------------------------------------ *
- * 取得まわり。ブラウザ専用（fetch / TextDecoder / localStorage を使う）。
+ * 取得まわり（ブラウザ専用）。
+ *
+ * 2026-09-06 に方式を変更した。
+ *
+ * 旧: ブラウザから青空文庫の GitHub ミラーを jsDelivr 経由で取得し、
+ *     図書カード → 本文XHTML → 変換、をページを開くたびに実行していた。
+ *     参照先リポジトリ (aozorabunko/aozorabunko) が消滅した結果、
+ *     収録全作品が 404 になって読書室が丸ごと停止した。
+ *
+ * 新: 取得と変換は tools/fetch-aozora.mjs がビルド時に一度だけ行い、
+ *     結果を data/works/〈作品ID〉.json として同梱する。ブラウザは
+ *     同一オリジンの JSON を読むだけ。実行時の外部依存はゼロで、
+ *     青空文庫側や CDN の都合でサイトが壊れることはもう起きない。
+ *
+ * 本文の変換規則（上部の純粋関数群）はビルドスクリプトと共有しているので、
+ * 表示される本文は以前と一字も変わらない。
  * ------------------------------------------------------------------ */
 
-/** Shift_JIS のファイルを取得して文字列にする。 */
-export async function fetchShiftJis(url){
-  const res = await fetch(url, { cache: "force-cache" });
-  if (!res.ok) throw new Error("取得に失敗しました（" + res.status + "）: " + url);
-  const buf = await res.arrayBuffer();
-  return new TextDecoder("shift_jis").decode(buf);
-}
-
-/** 解決済みファイル名のキャッシュ。数十バイトなので localStorage で十分。 */
-const FILE_CACHE_KEY = "genkou-aozora-files";
-
-function readFileCache(){
-  try { return JSON.parse(localStorage.getItem(FILE_CACHE_KEY) || "{}"); }
-  catch { return {}; }
-}
-function writeFileCache(map){
-  try { localStorage.setItem(FILE_CACHE_KEY, JSON.stringify(map)); } catch { /* 容量超過は無視 */ }
-}
+/** 同梱データの置き場所。サイトルート基準。 */
+export const WORK_DATA_BASE = "/data/works";
 
 /** 本文のメモリキャッシュ。同一セッション内で読み直しても再取得しない。 */
 const textCache = new Map();
 
 /**
- * 作品を読み込む。
+ * 作品の本文を読み込む。
  *
- * 1回目は 図書カード → 本文ファイル名 → 本文 の2往復。
- * ファイル名は localStorage に残るので、2回目以降は1往復で済む。
- *
- * @param {{personId:number, workId:number, file?:string}} ref
- * @returns {Promise<{source:string, gaiji:string[], file:string}>}
+ * @param {{id:string}} ref 読書室の作品定義（genko-library.js の WORKS の要素）
+ * @returns {Promise<{source:string, gaiji:string[], file:string, chars:number}>}
  */
 export async function loadWork(ref){
-  const key = ref.personId + "/" + ref.workId;
-  if (textCache.has(key)) return textCache.get(key);
+  const id = ref && ref.id;
+  if (!id) throw new Error("作品IDが指定されていません");
+  if (textCache.has(id)) return textCache.get(id);
 
-  const cache = readFileCache();
-  let file = ref.file || cache[key] || null;
+  const res = await fetch(WORK_DATA_BASE + "/" + encodeURIComponent(id) + ".json");
+  if (!res.ok) throw new Error("本文データが見つかりませんでした（" + res.status + "）");
 
-  if (!file){
-    const card = await fetchShiftJis(cardUrl(ref.personId, ref.workId));
-    file = extractXhtmlFileName(card, ref.workId);
-    if (!file) throw new Error("本文ファイルが見つかりませんでした: " + key);
-    cache[key] = file;
-    writeFileCache(cache);
+  const data = await res.json();
+  if (!data || typeof data.source !== "string" || !data.source.trim()){
+    throw new Error("本文データが壊れています");
   }
 
-  let xhtml;
-  try {
-    xhtml = await fetchShiftJis(textUrl(ref.personId, file));
-  } catch (e) {
-    // キャッシュしていたファイル名が古い可能性があるので、一度だけ引き直す。
-    if (cache[key]){
-      delete cache[key];
-      writeFileCache(cache);
-      const card = await fetchShiftJis(cardUrl(ref.personId, ref.workId));
-      file = extractXhtmlFileName(card, ref.workId);
-      if (!file) throw e;
-      cache[key] = file;
-      writeFileCache(cache);
-      xhtml = await fetchShiftJis(textUrl(ref.personId, file));
-    } else {
-      throw e;
-    }
-  }
-
-  const out = Object.assign(convertXhtml(xhtml), { file });
-  textCache.set(key, out);
+  const out = {
+    source: data.source,
+    gaiji: Array.isArray(data.gaiji) ? data.gaiji : [],
+    file: data.file || "",
+    chars: data.chars || data.source.length
+  };
+  textCache.set(id, out);
   return out;
 }

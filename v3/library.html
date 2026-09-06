@@ -170,7 +170,9 @@ fTags.addEventListener("click", (e) => {
 
 function cardHtml(w){
   const mins = estimateMinutes(w);
-  return '<a class="card book-card" href="read.html?id=' + encodeURIComponent(w.id) + '">' +
+  // 事前生成された静的ページ（/read/〈作品ID〉.html）へ送る。
+  // read.html?id= も動き続けるが、そちらは旧URLの互換用。
+  return '<a class="card book-card" href="/read/' + encodeURIComponent(w.id) + '.html">' +
     '<h3>' + esc(w.title) + '</h3>' +
     '<div class="book-meta">' + esc(authorOf(w)) + ' ／ ' + esc(w.len) +
       ' ／ 約' + mins + '分 ／ <span class="lvl lvl' + w.level + '">' +

@@ -46,6 +46,7 @@ const genkoConfigJs = readIfExists('v3/js/genko-config.js');
 const genkoBackendJs = readIfExists('v3/js/genko-backend.js');
 const genkoAdsJs = readIfExists('v3/js/genko-ads.js');
 const genkoAnalyticsJs = readIfExists('v3/js/genko-analytics.js');
+const genkoAozoraJs = readIfExists('v3/js/genko-aozora.js');
 const genkoReaderCss = readIfExists('v3/css/genko-reader.css');
 const jszipVendorJs = readIfExists('v3/js/vendor/jszip.min.js');
 
@@ -1366,15 +1367,22 @@ describe('Tier 7: P1 Backlog (JSZip Local Bundling)', () => {
     it('T7.2.2: every internal *.html link across the live pages points to one of the real, implemented pages', () => {
       const validTargets = new Set(['index.html', 'submit.html', 'works.html', 'work.html',
                                     'library.html', 'read.html']);
+      // 読書室の作品ページはビルド時に生成されるので、実在はここではなく
+      // T10.6.3（生成された件数と中身）で検査する。
+      const generatedReaderPage = /^\/?read\/[a-z0-9-]+\.html$/;
       const hrefRe = /href="([^"#]+\.html)[^"]*"/g;
       for (const [name, html] of [['index.html', indexHtml], ['submit.html', submitHtml],
                                   ['works.html', worksHtml], ['work.html', workHtml],
                                   ['library.html', readIfExists('v3/library.html')],
                                   ['read.html', readIfExists('v3/read.html')]]) {
+        // <script> の中はマークアップではない。JSが組み立てる文字列の断片まで
+        // リンクとして拾うと、実際には存在しない行き先を報告してしまう。
+        const markup = html.replace(/<script\b[\s\S]*?<\/script>/gi, '');
         let m;
-        while ((m = hrefRe.exec(html))) {
-          const target = m[1].startsWith('https://genkou.studio/') ? m[1].replace('https://genkou.studio/', '') : m[1];
-          assert.ok(validTargets.has(target), `${name} links to "${target}" which is not one of the implemented pages`);
+        while ((m = hrefRe.exec(markup))) {
+          const target = m[1].replace('https://genkou.studio/', '').replace(/^\//, '');
+          assert.ok(validTargets.has(target) || generatedReaderPage.test(target),
+            `${name} links to "${target}" which is not one of the implemented pages`);
         }
       }
     });
@@ -1915,11 +1923,16 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
     it('T10.2.1: 人物IDを6桁ゼロ埋めしたURLを組み立てる', () => {
       assert.strictEqual(Aozora.pad6(119), '000119');
       assert.strictEqual(Aozora.pad6(1779), '001779');
-      assert.ok(Aozora.cardUrl(879, 92).endsWith('/cards/000879/card92.html'));
-      assert.ok(Aozora.textUrl(879, '92_14545.html').endsWith('/cards/000879/files/92_14545.html'));
-      // 出典表示は青空文庫本体を指すこと（CDNのURLを利用者に見せない）
+      assert.ok(Aozora.cardPageUrl(879, 92).endsWith('/cards/000879/card92.html'));
+      assert.ok(Aozora.textFileUrl(879, '92_14545.html').endsWith('/cards/000879/files/92_14545.html'));
+      // 取得先は青空文庫本体だけ。第三者のミラー／CDNに実行時依存しないこと
+      // （2026-09: 依存していた aozorabunko/aozorabunko が消滅し読書室が全滅した）
       assert.ok(Aozora.cardPageUrl(879, 92).startsWith('https://www.aozora.gr.jp/'));
-      assert.ok(Aozora.cardUrl(879, 92).startsWith('https://cdn.jsdelivr.net/'));
+      assert.ok(Aozora.textFileUrl(879, '92_14545.html').startsWith('https://www.aozora.gr.jp/'));
+      // 実際のURL参照だけを見る（経緯を説明したコメント中の語には反応させない）
+      const thirdPartyUrl = /https?:\/\/[^"'\s]*(?:jsdelivr|githubusercontent|unpkg|esm\.sh)/i;
+      assert.ok(!thirdPartyUrl.test(genkoAozoraJs),
+        'genko-aozora.js が第三者CDNのURLを参照している');
     });
 
     it('T10.2.2: 図書カードから本文XHTMLのファイル名を取り出す', () => {
@@ -2185,9 +2198,11 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
       fs.unlinkSync(out);
 
       for (const w of Library.WORKS) {
-        assert.ok(xml.includes('/read.html?id=' + encodeURIComponent(w.id)),
+        assert.ok(xml.includes('/read/' + encodeURIComponent(w.id) + '.html'),
           `sitemap に ${w.title} が含まれていない`);
       }
+      // 旧URL（クエリ文字列）は載せない。同じ本文が2つのURLで重複するため
+      assert.ok(!xml.includes('read.html?id='), 'sitemap が旧URLを指している');
       assert.ok(xml.trimEnd().endsWith('</urlset>'), 'sitemap の閉じタグが壊れている');
       assert.ok(xml.includes('https://genkou.studio/library.html'), '元の静的ページが失われている');
     });
@@ -2196,6 +2211,86 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
       const wf = readIfExists('.github/workflows/deploy-pages.yml');
       assert.ok(/node tools\/build-sitemap\.mjs/.test(wf),
         'デプロイ時に sitemap を生成しないと、蔵書を増やしても検索に出ない');
+    });
+  });
+
+  /* ------------------------------------------------------------------ *
+   * F10.6 — 本文の同梱と静的ページ生成
+   *
+   * 2026-09 に、ブラウザから読んでいた第三者ミラー
+   * （github.com/aozorabunko/aozorabunko）がリポジトリごと消滅し、
+   * 読書室の収録全作品が404になって機能が停止した。テストは192件すべて
+   * 通ったままで、公開サイトを人が開くまで誰も気づけなかった。
+   *
+   * 同じ壊れ方を二度させないための検査をここに置く。
+   * ------------------------------------------------------------------ */
+  describe('F10.6: 本文の同梱と静的ページ生成', () => {
+    const dataDir = getPath('v3/data/works');
+
+    it('T10.6.1: 収録作品ぶんの本文が同梱されている', () => {
+      for (const w of Library.WORKS) {
+        const f = path.join(dataDir, w.id + '.json');
+        assert.ok(fs.existsSync(f), `${w.title} の本文が同梱されていない（${w.id}.json）`);
+        const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+        assert.strictEqual(d.id, w.id);
+        assert.ok(typeof d.source === 'string' && d.source.trim().length > 0,
+          `${w.title} の本文が空`);
+        assert.strictEqual(d.chars, d.source.length, `${w.title} の文字数が本文と食い違う`);
+        assert.strictEqual(d.workId, w.workId, `${w.title} の作品IDが蔵書データとずれている`);
+      }
+    });
+
+    it('T10.6.2: 実行時に第三者のCDN・ミラーへ取りに行かない', () => {
+      const thirdParty = /https?:\/\/[^"'\s]*(?:jsdelivr|githubusercontent|unpkg|esm\.sh)/i;
+      for (const rel of ['v3/js/genko-aozora.js', 'v3/read.html', 'v3/library.html']) {
+        assert.ok(!thirdParty.test(readIfExists(rel)),
+          `${rel} が第三者CDNを参照している（2026-09にこれで読書室が全滅した）`);
+      }
+      // 本文の取得先は同一オリジンであること
+      assert.ok(/WORK_DATA_BASE\s*=\s*"\/data\/works"/.test(genkoAozoraJs),
+        '本文の取得先が同一オリジンの同梱データになっていない');
+    });
+
+    it('T10.6.3: 静的ページに本文とOGPが最初から入っている', async () => {
+      const { execFileSync } = await import('node:child_process');
+      const os = await import('node:os');
+      const out = path.join(os.tmpdir(), 'genkou-read-test-' + Date.now());
+      execFileSync(process.execPath, [getPath('tools/build-reader-pages.mjs'), out], { cwd: ROOT_DIR });
+
+      const pages = fs.readdirSync(path.join(out, 'read'));
+      assert.strictEqual(pages.length, Library.WORKS.length,
+        '静的ページの数が蔵書数と一致しない');
+
+      const w = Library.WORKS[0];
+      const html = fs.readFileSync(path.join(out, 'read', w.id + '.html'), 'utf8');
+
+      // JSを実行しないクローラ（X・note）が見るのはこのHTMLだけ
+      assert.ok(html.includes('<title id="page-title">' + w.title),
+        'title が作品ごとになっていない');
+      assert.ok(new RegExp('og:title"[^>]*content="' + w.title).test(html),
+        'og:title が作品ごとになっていない');
+      assert.ok(html.includes('/read/' + w.id + '.html'), 'canonical/og:url が自ページを指していない');
+      assert.ok(!/og:title"[^>]*content="読む — /.test(html), 'OGPが既定値のまま残っている');
+
+      // 本文がHTMLに入っていること
+      const m = /<details id="plain-body-wrap"[\s\S]*?<\/details>/.exec(html);
+      assert.ok(m, '横書き本文のブロックが無い');
+      const text = m[0].replace(/<[^>]+>/g, '');
+      assert.ok(text.length > 500, '本文がHTMLに載っていない（クローラに何も見えない）');
+
+      // 1階層下に置かれるのでパスはルート基準でなければならない
+      assert.ok(html.includes('href="/css/genkou.css"'), 'CSSのパスが書き換わっていない');
+      assert.ok(!/(?:href|src)="(?:css|js)\//.test(html), '相対パスが残っている（404になる）');
+
+      fs.rmSync(out, { recursive: true, force: true });
+    });
+
+    it('T10.6.4: ワークフローが静的ページ生成と件数検査を行う', () => {
+      const wf = readIfExists('.github/workflows/deploy-pages.yml');
+      assert.ok(/node tools\/build-reader-pages\.mjs/.test(wf),
+        'デプロイ時に静的ページを生成していない');
+      assert.ok(/_site\/read\/\*\.html/.test(wf) && /_site\/data\/works\/\*\.json/.test(wf),
+        '本文データと静的ページの件数を検査していない');
     });
   });
 });

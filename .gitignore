@@ -9,3 +9,5 @@ node_modules/
 # 履歴として残したい場合はこの2行を削除すれば追跡対象になる。
 .agents/
 .claude/
+
+_site/

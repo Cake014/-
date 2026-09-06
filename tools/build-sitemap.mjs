@@ -33,7 +33,9 @@ if (!Array.isArray(WORKS) || !WORKS.length){
 
 const entries = WORKS.map(w =>
   "  <url>\n" +
-  "    <loc>" + base + "/read.html?id=" + encodeURIComponent(w.id) + "</loc>\n" +
+  // 事前生成された静的ページを正とする（tools/build-reader-pages.mjs が出力する）。
+  // read.html?id= は旧URLの互換用で、canonical はこちらを指す。
+  "    <loc>" + base + "/read/" + encodeURIComponent(w.id) + ".html</loc>\n" +
   "    <changefreq>monthly</changefreq>\n" +
   "    <priority>0.7</priority>\n" +
   "  </url>"

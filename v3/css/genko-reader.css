@@ -82,3 +82,28 @@
 @media (max-width: 640px){
   :root{ --cell: 22px; --gut: 8px; }
 }
+
+/* ------------------------------------------------------------------ *
+ * 横書きの全文（事前生成ページのみ）
+ *
+ * 縦書きの組版はJSが行うため、JSを実行しないクローラ（X・note・Facebook）
+ * には本文が一切見えない。ここに底本どおりの本文を常に置いておく。
+ * 隠し要素ではなく、縦書きが使えない環境や読み上げでの実際の読み口でもある。
+ * ------------------------------------------------------------------ */
+.plain-body{ margin-top:2rem; }
+.plain-body > summary{
+  cursor:pointer; font-size:.95rem; font-weight:600; color:var(--text-sub);
+}
+.plain-body-inner{
+  margin-top:1.25rem; max-width:38rem; line-height:2;
+  font-family:"Noto Serif JP", serif;
+}
+.plain-body-inner h2{ font-size:1.35rem; margin:0 0 .25rem; }
+.plain-body-inner .plain-author{ color:var(--text-sub); margin:0 0 1.5rem; font-size:.9rem; }
+.plain-body-inner p{ margin:0 0 1.1rem; text-indent:1em; }
+.plain-body-inner rt{ font-size:.5em; }
+.plain-body-inner .bouten{ font-style:normal; text-emphasis:filled dot; -webkit-text-emphasis:filled dot; }
+.plain-body-inner .plain-more,
+.plain-body-inner .plain-source{
+  text-indent:0; margin-top:1.75rem; font-size:.82rem; color:var(--text-sub); line-height:1.8;
+}

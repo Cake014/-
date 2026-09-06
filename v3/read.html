@@ -245,7 +245,9 @@ function pageText(page){
 }
 
 async function main(){
-  const id = qs("id");
+  // 事前生成ページ（/read/〈作品ID〉.html）は window.GENKO_WORK_ID で作品を指定する。
+  // read.html?id= は旧URLの互換用として残してある。
+  const id = window.GENKO_WORK_ID || qs("id");
   if (!id) return fail("作品が指定されていません。");
 
   const work = findWork(id);
@@ -266,6 +268,11 @@ async function main(){
 
   $("state-loading").style.display = "none";
   $("state-book").style.display = "";
+
+  // 事前生成ページに入っている横書き全文は、縦書きが出た時点で
+  // 「もう一つの読み方」として畳んでおく（消しはしない）。
+  const plain = $("plain-body-wrap");
+  if (plain){ plain.open = false; plain.style.display = ""; }
 
   trackPageview("library_read", { work_id: work.id });
   loadAdSlot($("ad-slot-read"));
@@ -305,8 +312,11 @@ function renderMeta(work, loaded){
   $("meta-description").setAttribute("content", work.title + "（" + author + "）を縦書きで読む。" + work.learn);
   $("og-title").setAttribute("content", work.title + "（" + author + "） — 玄稿 GENKOU");
   $("og-description").setAttribute("content", work.learn);
-  $("og-url").setAttribute("content", location.href);
-  $("canonical-link").setAttribute("href", location.origin + "/read.html?id=" + encodeURIComponent(work.id));
+  // 正規URLは常に事前生成された静的ページ。read.html?id= で開かれた場合も
+  // そちらへ寄せて、同じ本文が2つのURLで重複しないようにする。
+  const canonical = location.origin + "/read/" + encodeURIComponent(work.id) + ".html";
+  $("og-url").setAttribute("content", canonical);
+  $("canonical-link").setAttribute("href", canonical);
 
   // 将来のAI解説はここに差し込まれる。未登録なら何も起きない。
   collectExtras(work, { sourceLength: loaded.source.length }).then(items => {

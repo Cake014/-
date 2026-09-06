@@ -3,8 +3,9 @@
   静的ページの一覧。デプロイ時は v3/ の中身がサイトルートへ配置されるため、
   URLも /v2/... ではなくルート直下になる（2026-08-07に誤りを修正した）。
 
-  読書室の個別ページ（read.html?id=...）は、蔵書データ js/genko-library.js から
+  読書室の個別ページ（/read/〈作品ID〉.html）は、蔵書データ js/genko-library.js から
   tools/build-sitemap.mjs が自動で追記する。手で二重管理しないこと。
+  ページ実体は tools/build-reader-pages.mjs がデプロイ時に生成する。
 
   投稿作品の個別ページ（work.html?id=...）は投稿のたびに増えるため列挙していない。
   検索エンジンは works.html 上のリンクを辿って発見できる。

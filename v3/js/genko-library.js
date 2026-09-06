@@ -356,7 +356,7 @@ export const WORKS = [
     title: "グスコーブドリの伝記", cat: "plot", tags: ["長編構成", "世界観構築"], level: 2, len: "中編",
     learn: "架空の土地と科学的な設定を、一人の生涯の筋に沿って自然に開示していく手順。" },
 
-  { id: "miyazawa-harutoshura", personId: 81, workId: 457, notation: "新字新仮名",
+  { id: "miyazawa-harutoshura", personId: 81, workId: 1058, notation: "新字旧仮名",
     title: "春と修羅", cat: "rhetoric", tags: ["文体", "比喩", "情景描写"], level: 3, len: "中編",
     learn: "自分の感情を風景に投影する「心象スケッチ」。比喩ではなく等号として書く感覚。",
     guide: "詩集なので通読しなくてよい。序と表題作だけでも、語彙の選び方の異様さは十分に伝わる。" },
