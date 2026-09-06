@@ -424,7 +424,17 @@ function createVmSandbox(htmlContent, sharedStorage = null) {
       try {
         vm.runInContext(runnable, context);
       } catch (e) {
-        // Ignored non-critical syntax errors
+        /* 構文エラーだけは必ず表に出す。
+           ここで黙って握り潰すと、index.html のスクリプトが1行目から
+           実行されていないのに、症状は「無関係に見えるテストが大量に落ちる」
+           という形でしか現れず、原因の特定に時間を取られる（実際に
+           window.matchMedia を足したときに踏んだ）。
+           実行時エラーは、擬似DOMに無いAPIを叩いた場合など想定内のものが
+           混ざるため、これまで通り無視する。 */
+        if (e instanceof SyntaxError) {
+          throw new Error(
+            'index.html のスクリプトに構文エラーがあります（擬似DOMでは実行できません）: ' + e.message);
+        }
       }
     }
   }

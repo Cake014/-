@@ -38,6 +38,21 @@ async function gotoEditor(page, url = "/index.html"){
   await page.goto(url);
 }
 
+/**
+ * 作品パネルを操作できる状態にしてから開く。
+ * 狭い画面では原稿設定パネルが畳まれた状態から始まるので、開かないと触れない。
+ * 併せて、保存層の読み込み（非同期）が終わって一覧が埋まるまで待つ。
+ */
+async function openWorksPanel(page, testInfo){
+  await gotoEditor(page);
+  if (testInfo.project.name === "mobile"){
+    await page.locator("#btnSide").click();
+    await expect(page.locator("#side")).toBeVisible();
+  }
+  // setupWorks() は非同期。一覧が埋まる前に数えると 0 件になる。
+  await expect(page.locator("#workSelect option")).toHaveCount(1, { timeout: 10_000 });
+}
+
 /** そのページで起きたコンソールエラーとページエラーを集める。 */
 function collectErrors(page){
   const errors = [];
@@ -171,6 +186,137 @@ test.describe("エディタ", () => {
       await expect(page.locator(`a[href="${href.slice(1)}"], a[href="${href}"]`).first())
         .toHaveCount(1);
     }
+  });
+});
+
+test.describe("作品の保存", () => {
+  /* 2026-09-06 まで、下書きは localStorage の1本だけだった。
+     2作目を書くには1作目を自分で書き出してから消すしかなく、
+     ブラウザのデータ削除で消え、容量も小さい。
+     文学賞へ出す原稿を預ける先としては心もとなかった。
+     保存層（js/genko-store.js）は IndexedDB を使うため擬似DOMでは検査できない。
+     ここが唯一の砦になる。 */
+
+  /**
+   * 新規作品を作り、切り替えが終わるまで待つ。
+   * 作成は保存層への非同期処理を伴うので、完了前に打ち込むと loadWork() に
+   * 上書きされて消える。UI側も操作中は入力を止めるが、テストも待つ。
+   */
+  async function newWork(page, expectedCount){
+    await page.locator("#btnWorkNew").click();
+    await expect(page.locator("#workSelect option")).toHaveCount(expectedCount);
+    await expect(page.locator("#ta")).toHaveValue("");
+    await expect(page.locator("#ta")).not.toHaveJSProperty("readOnly", true);
+  }
+
+  /** 指定した題の作品が保存層に現れるまで待つ（自動保存は1秒のデバウンス＋非同期）。 */
+  const waitSaved = (page, title) =>
+    expect.poll(async () => page.evaluate(async (t) => {
+      const works = await (await import("/js/genko-store.js")).list();
+      return works.some(w => w.title === t);
+    }, title), { timeout: 20_000 }).toBe(true);
+
+  test("IndexedDB に保存され、開き直しても残る", async ({ page }, testInfo) => {
+    await openWorksPanel(page, testInfo);
+
+    const kind = await page.evaluate(async () =>
+      (await import("/js/genko-store.js")).backendKind());
+    expect(kind, "IndexedDB が使われていない").toBe("indexeddb");
+
+    await newWork(page, 2);
+
+    await page.locator("#inTitle").fill("二作目");
+    await page.locator("#ta").fill("二作目の書き出しである。");
+    await page.locator("#ta").dispatchEvent("input");
+    await waitSaved(page, "二作目");
+
+    await page.reload();
+    await expect(page.locator("#inTitle")).toHaveValue("二作目", { timeout: 10_000 });
+    await expect(page.locator("#ta")).toHaveValue("二作目の書き出しである。");
+  });
+
+  test("作品を切り替えても互いの本文が混ざらない", async ({ page }, testInfo) => {
+    await openWorksPanel(page, testInfo);
+
+    await page.locator("#inTitle").fill("甲");
+    await page.locator("#ta").fill("甲の本文。");
+    await page.locator("#ta").dispatchEvent("input");
+    await waitSaved(page, "甲");
+
+    await newWork(page, 2);
+    await page.locator("#inTitle").fill("乙");
+    await page.locator("#ta").fill("乙の本文。");
+    await page.locator("#ta").dispatchEvent("input");
+    await waitSaved(page, "乙");
+
+    const idOf = (title) => page.evaluate(async (t) => {
+      const ws = await (await import("/js/genko-store.js")).list();
+      return ws.find(w => w.title === t).id;
+    }, title);
+
+    await page.locator("#workSelect").selectOption(await idOf("甲"));
+    await expect(page.locator("#ta")).toHaveValue("甲の本文。", { timeout: 10_000 });
+
+    await page.locator("#workSelect").selectOption(await idOf("乙"));
+    await expect(page.locator("#ta")).toHaveValue("乙の本文。", { timeout: 10_000 });
+  });
+
+  test("旧構成の下書きが失われずに取り込まれる", async ({ page }) => {
+    // 旧キーは移行後も残す。移行に不具合があっても原稿が失われないようにするため。
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem("genkou-intro-seen", "1");
+        localStorage.setItem("genkou-print-guide-ack", "1");
+        localStorage.setItem("genkou-draft", "旧構成に入っていた書きかけの原稿。");
+        localStorage.setItem("genkou-draft-title", "旧作");
+        localStorage.setItem("genkou-draft-synopsis", "梗概です");
+      } catch (e) { /* 続行 */ }
+    });
+    await page.goto("/index.html");
+
+    await expect.poll(async () => page.evaluate(async () => {
+      const works = await (await import("/js/genko-store.js")).list();
+      return works.map(w => w.title);
+    }), { timeout: 10_000 }).toContain("旧作");
+
+    const kept = await page.evaluate(() => localStorage.getItem("genkou-draft"));
+    expect(kept, "旧キーが消されている").toBe("旧構成に入っていた書きかけの原稿。");
+
+    // 二重に取り込まないこと
+    const again = await page.evaluate(async () =>
+      (await import("/js/genko-store.js")).migrateLegacy());
+    expect(again.migrated).toBe(false);
+  });
+
+  test("書き出しと読み込みで原稿を手元へ退避できる", async ({ page }, testInfo) => {
+    await openWorksPanel(page, testInfo);
+    await page.locator("#inTitle").fill("退避する作品");
+    await page.locator("#ta").fill("退避の本文。");
+    await page.locator("#ta").dispatchEvent("input");
+    await waitSaved(page, "退避する作品");
+
+    const json = await page.evaluate(async () =>
+      (await import("/js/genko-store.js")).exportAll());
+    const data = JSON.parse(json);
+    expect(data.format).toBe("genkou-works-v1");
+    expect(data.works.some(w => w.title === "退避する作品")).toBe(true);
+
+    // 読み込みは追加であって置換ではない。手元の原稿が消えることはない。
+    const result = await page.evaluate(async (j) => {
+      const S = await import("/js/genko-store.js");
+      const before = (await S.list()).length;
+      const { imported } = await S.importAll(j);
+      return { before, imported, after: (await S.list()).length };
+    }, json);
+    expect(result.after).toBe(result.before + result.imported);
+  });
+
+  test("最後の1作品は削除できない", async ({ page }, testInfo) => {
+    await openWorksPanel(page, testInfo);
+    page.on("dialog", d => d.accept());
+    await page.locator("#btnWorkDel").click();
+    await expect(page.locator("#saveNote")).toContainText("最後の1作品は削除できません");
+    await expect(page.locator("#workSelect option")).toHaveCount(1);
   });
 });
 

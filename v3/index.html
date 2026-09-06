@@ -283,6 +283,26 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
 
 <div class="main">
   <aside class="side" id="side">
+    <!-- 作品の切り替え。
+         2026-09-06 まで下書きは localStorage の1本だけで、2作目を書くには
+         1作目を自分で書き出してから消すしかなかった。保存層（js/genko-store.js）を
+         IndexedDB へ移し、複数の作品を持てるようにした。 -->
+    <h3>作品</h3>
+    <div class="row">
+      <select id="workSelect" aria-label="編集する作品を選ぶ" style="flex:1; min-width:0"></select>
+    </div>
+    <div class="row" style="gap:6px">
+      <button id="btnWorkNew" style="flex:1" aria-label="新しい作品を作る">新規</button>
+      <button id="btnWorkDup" style="flex:1" aria-label="この作品を複製">複製</button>
+      <button id="btnWorkDel" style="flex:1" aria-label="この作品を削除">削除</button>
+    </div>
+    <div class="row" style="gap:6px">
+      <button id="btnExportAll" style="flex:1" aria-label="すべての作品をファイルに書き出す">書き出し</button>
+      <button id="btnImportAll" style="flex:1" aria-label="書き出したファイルを読み込む">読み込み</button>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+    </div>
+    <p class="hint" id="saveNote"></p>
+
     <h3>原稿設定</h3>
     <div class="row"><label>字詰め（1行の字数）</label>
       <select id="optChars"><option>20</option><option>25</option><option>30</option><option>40</option></select></div>
@@ -509,6 +529,7 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
    （二重管理・T6.1.1のバイト一致検証で維持していた）、分割によりこの複製を廃止した。
    OPEN_BRACKET は本ファイル内で段落頭の一字下げ判定に使うため、そのまま再利用する。 */
 import * as GenkoEngine from "./js/genko-engine.js";
+import * as GenkoStore from "./js/genko-store.js";
 const { OPEN_BRACKET } = GenkoEngine;
 
 /* ============================================================
@@ -1067,14 +1088,47 @@ let saveTimer = null;
 const TITLE_KEY = "genkou-draft-title";
 const SYNOPSIS_KEY = "genkou-draft-synopsis";
 
+/* 現在編集している作品。保存層から読み込むまでは null。
+   読み込みを待たずに文字は打てるようにしてあり、その間の入力は
+   読み込み完了時にそのまま現在の作品として扱われる。 */
+let currentWork = null;
+let storeReady = false;
+
+/* テストの擬似DOMでは import 行が落とされ GenkoStore が存在しない。
+   その場合でも旧構成（localStorage）で動き続ける。 */
+const Store = (typeof GenkoStore !== "undefined") ? GenkoStore : null;
+
 function saveDraft() {
+  const title = document.getElementById("inTitle").value;
+  const synopsis = document.getElementById("taSynopsis").value;
+
+  /* 旧構成（localStorage の3キー）への書き込みは残してある。
+     IndexedDB へ移ったあとも、いま開いている1本だけは今まで通りの場所にも置く。
+     保存層に不具合が出ても、書いていたものが最後の1本は残る。
+     このキーは移行のときも消さない（js/genko-store.js の LEGACY_KEYS 参照）。 */
   try {
     localStorage.setItem(DRAFT_KEY, ta.value);
-    localStorage.setItem(TITLE_KEY, document.getElementById("inTitle").value);
-    localStorage.setItem(SYNOPSIS_KEY, document.getElementById("taSynopsis").value);
+    localStorage.setItem(TITLE_KEY, title);
+    localStorage.setItem(SYNOPSIS_KEY, synopsis);
   } catch (e) {
     console.warn("Failed to save draft to localStorage:", e);
   }
+
+  if (!Store || !storeReady || !currentWork) return;
+
+  currentWork.title = title;
+  currentWork.synopsis = synopsis;
+  currentWork.body = ta.value;
+  currentWork.charsPerLine = opt.charsPerLine;
+  currentWork.linesPerPage = opt.linesPerPage;
+
+  Store.save(currentWork).then(saved => {
+    currentWork = saved;
+    refreshWorkList();
+  }).catch(e => {
+    console.warn("作品の保存に失敗しました:", e);
+    setSaveNote("保存できませんでした。「書き出し」でお手元に控えてください。", true);
+  });
 }
 
 function scheduleSave() {
@@ -1454,6 +1508,183 @@ function printSubmission(){
   window.addEventListener("afterprint", restore);
   setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 150);
 }
+
+/* ============================================================
+   作品の管理（保存層 js/genko-store.js の上に載るUI）
+   ============================================================
+   保存層が使えない環境（擬似DOM、IndexedDBもlocalStorageも塞がれている等）では
+   この一式が丸ごと無効になり、旧構成（localStorage の3キー）だけで動き続ける。
+   保存の失敗で画面上のテキストに手を触れないこと。書いている内容が消える。 */
+
+function setSaveNote(msg, isError){
+  const el = document.getElementById("saveNote");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.style.color = isError ? "#e0a08a" : "";
+}
+
+function workLabel(w){
+  const title = (w.title || "").trim() || "（無題）";
+  const n = (w.body || "").replace(/\n/g, "").length;
+  return title + "（" + n.toLocaleString() + "字）";
+}
+
+function refreshWorkList(){
+  if (!Store || !storeReady) return;
+  Store.list().then(works => {
+    const sel = document.getElementById("workSelect");
+    if (!sel) return;
+    sel.innerHTML = works.map(w =>
+      '<option value="' + w.id + '"' + (currentWork && w.id === currentWork.id ? " selected" : "") + '>' +
+      workLabel(w).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])) +
+      '</option>').join("");
+  }).catch(() => { /* 一覧が出せなくても編集は続けられる */ });
+}
+
+/** 作品を画面へ読み込む。保存中の内容を失わないよう、先に現在の作品を保存する。 */
+function loadWork(w){
+  currentWork = w;
+  Store.setCurrentId(w.id);
+
+  ta.value = w.body || "";
+  document.getElementById("inTitle").value = w.title || "";
+  document.getElementById("taSynopsis").value = w.synopsis || "";
+
+  // 原稿設定は作品ごとに持つ（賞によって字詰めが違うため）
+  const chars = document.getElementById("optChars");
+  const lines = document.getElementById("optLines");
+  if (chars && w.charsPerLine){ chars.value = String(w.charsPerLine); opt.charsPerLine = w.charsPerLine; }
+  if (lines && w.linesPerPage){ lines.value = String(w.linesPerPage); opt.linesPerPage = w.linesPerPage; }
+
+  updateSynopsisStats();
+  relayout();
+  refreshWorkList();
+  setSaveNote("");
+}
+
+/* 作品の切り替え・作成・削除は保存層への非同期処理を挟む。
+   その最中に本文へ打ち込まれた文字は、直後の loadWork() に上書きされて消える。
+   窓は短いが、消えるのが原稿である以上、操作中は入力と操作を止める。 */
+function setWorksBusy(busy){
+  for (const id of ["workSelect", "btnWorkNew", "btnWorkDup", "btnWorkDel",
+                    "btnExportAll", "btnImportAll"]){
+    const el = document.getElementById(id);
+    if (el) el.disabled = busy;
+  }
+  ta.readOnly = busy;
+}
+
+/** 作品まわりの操作を、入力を止めた状態で実行する。 */
+async function worksAction(fn){
+  setWorksBusy(true);
+  try { await fn(); }
+  finally { setWorksBusy(false); }
+}
+
+async function setupWorks(){
+  if (!Store) return;   // 保存層が無い環境では旧構成のまま動かす
+
+  try {
+    // 旧構成の下書きを1作品として取り込む。旧キーは消さない。
+    await Store.migrateLegacy();
+
+    let works = await Store.list();
+    if (!works.length){
+      // 初回。いま画面にあるもの（＝羅生門の見本、または旧下書き）を最初の作品にする
+      const first = await Store.create({
+        title: document.getElementById("inTitle").value,
+        synopsis: document.getElementById("taSynopsis").value,
+        body: ta.value,
+        charsPerLine: opt.charsPerLine,
+        linesPerPage: opt.linesPerPage
+      });
+      works = [first];
+    }
+
+    const wanted = Store.currentId();
+    const work = works.find(w => w.id === wanted) || works[0];
+
+    storeReady = true;
+    loadWork(work);
+
+    const kind = await Store.backendKind();
+    if (kind === "localstorage"){
+      setSaveNote("この環境では簡易保存で動いています。長い原稿はこまめに書き出してください。", true);
+    }
+  } catch (e){
+    console.warn("作品の読み込みに失敗しました:", e);
+    setSaveNote("保存領域を開けませんでした。書いた内容は失われませんが、書き出しで控えてください。", true);
+    return;
+  }
+
+  const sel = document.getElementById("workSelect");
+  sel.addEventListener("change", () => worksAction(async () => {
+    saveDraft();                                  // 切り替え前に現在の内容を確定させる
+    const w = await Store.get(sel.value);
+    if (w) loadWork(w);
+  }));
+
+  document.getElementById("btnWorkNew").addEventListener("click", () => worksAction(async () => {
+    saveDraft();
+    const w = await Store.create({ title: "", synopsis: "", body: "",
+      charsPerLine: opt.charsPerLine, linesPerPage: opt.linesPerPage });
+    loadWork(w);
+    document.getElementById("inTitle").focus();
+  }));
+
+  document.getElementById("btnWorkDup").addEventListener("click", () => worksAction(async () => {
+    saveDraft();
+    const src = currentWork;
+    const w = await Store.create({
+      title: ((src.title || "（無題）") + " の写し"),
+      synopsis: src.synopsis, body: src.body,
+      charsPerLine: src.charsPerLine, linesPerPage: src.linesPerPage
+    });
+    loadWork(w);
+  }));
+
+  document.getElementById("btnWorkDel").addEventListener("click", () => worksAction(async () => {
+    const works = await Store.list();
+    if (works.length <= 1){
+      setSaveNote("最後の1作品は削除できません。", true);
+      return;
+    }
+    const name = (currentWork.title || "").trim() || "（無題）";
+    if (!confirm("「" + name + "」を削除します。取り消せません。\n\n" +
+                 "必要なら先に「書き出し」で控えてください。")) return;
+
+    await Store.remove(currentWork.id);
+    const rest = await Store.list();
+    loadWork(rest[0]);
+    setSaveNote("「" + name + "」を削除しました。");
+  }));
+
+  document.getElementById("btnExportAll").addEventListener("click", async () => {
+    saveDraft();
+    const json = await Store.exportAll();
+    const stamp = new Date().toISOString().slice(0, 10);
+    download(new Blob([json], { type: "application/json" }), "玄稿-作品-" + stamp + ".json");
+    setSaveNote("すべての作品を書き出しました。");
+  });
+
+  const file = document.getElementById("importFile");
+  document.getElementById("btnImportAll").addEventListener("click", () => file.click());
+  file.addEventListener("change", async () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    try {
+      // 読み込みは追加であって置換ではない。手元の原稿が消えることはない。
+      const { imported } = await Store.importAll(await f.text());
+      setSaveNote(imported + "件を読み込みました（既存の作品はそのままです）。");
+      refreshWorkList();
+    } catch (e){
+      setSaveNote("読み込めませんでした：" + (e && e.message ? e.message : "原因不明"), true);
+    }
+    file.value = "";
+  });
+}
+
+setupWorks();
 
 /* 印刷前の確認。
    PDFはブラウザの印刷機能で作るため、「ヘッダーとフッター」を利用者が切らないと
