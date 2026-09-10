@@ -2622,6 +2622,25 @@ describe('Tier 10: Reading Room (Aozora Bunko Library, Reader, Transcription)', 
         '利用規約が原稿消失のリスクと対処を説明していない');
     });
 
+    /* AdSense の審査では、連絡が取れる窓口の掲載が必要になる。
+       プライバシーポリシーだけあっても、連絡先が空では意味がない。
+       いったん埋めたものが編集で消えてしまわないようにここで縛る。 */
+    it('T10.8.6: 運営者名と連絡先が実際に記入されている', () => {
+      const name = /<dd id="operator-name">([\s\S]*?)<\/dd>/.exec(about);
+      const contact = /<dd id="operator-contact">([\s\S]*?)<\/dd>/.exec(about);
+      assert.ok(name && contact, '運営者情報の項目が見つからない');
+
+      for (const [label, m] of [['運営者名', name], ['連絡先', contact]]) {
+        const text = m[1].replace(/<[^>]+>/g, '').trim();
+        assert.ok(text.length > 0, `${label} が空`);
+        assert.ok(!/記入してください|〈|〉/.test(text),
+          `${label} がプレースホルダのまま`);
+      }
+      // 連絡手段として実際に到達できる形になっていること
+      assert.ok(/href="mailto:[^"]+@[^"]+"/.test(contact[1]),
+        '連絡先が mailto リンクになっていない（審査で連絡手段と認識されない）');
+    });
+
     it('T10.8.5: 運営者情報の未記入をビルド時に警告する', () => {
       const build = readIfExists('tools/build-site.mjs');
       assert.ok(/記入してください/.test(build),

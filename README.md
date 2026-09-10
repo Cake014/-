@@ -20,9 +20,9 @@
 | 作品閲覧ページ（`v3/works.html` 一覧 / `v3/work.html` 詳細） | **凍結中（2026-09-06〜）。** 投稿を止めているため表示できる作品が無い。ナビからも sitemap からも外し、`noindex` を宣言している |
 | 読書室（`v3/library.html` 書架 / `v3/read.html` リーダー） | **完成。** 著作権の切れた名作72作品を同じ組版エンジンで縦書き表示する電子書籍機能。分類・技法タグ・難易度・分量での絞り込み、栞（読書位置の自動保存）、文字サイズ・字数・行数の変更、写経モード（§3.3）。**本文は `v3/data/works/` に同梱済みで、実行時に外部へ取りに行かない**。作品ページはデプロイ時に1作品1HTMLで静的生成される |
 | 収益化基盤 | 完成（未設定時は安全に無効）。`ads.txt`、閲覧ページ限定の遅延読み込み広告枠、GA4アクセス解析、OGP/sitemap.xml/robots.txt |
-| 法務ページ（`v3/terms.html` / `v3/privacy.html` / `v3/about.html`） | **完成（2026-09-06）。** 利用規約・プライバシーポリシー・運営者情報。全ページのフッター（エディタはサイドバー末尾）から到達できる。**`about.html` の運営者名・連絡先はプレースホルダのままなので、AdSense 審査の前に記入すること**（デプロイ時に警告が出る） |
+| 法務ページ（`v3/terms.html` / `v3/privacy.html` / `v3/about.html`） | **完成（2026-09-06）。** 利用規約・プライバシーポリシー・運営者情報。全ページのフッター（エディタはサイドバー末尾）から到達できる。運営者名・連絡先は記入済み（2026-09-10）。変更する場合は `about.html` の1箇所だけを直せば、規約・ポリシーからの参照も追随する |
 | デザインシステム（`v3/css/genkou.css`） | 完成。ダークテーマ、ゴールドアクセント (`--accent: hsl(42, 72%, 58%)`)、Noto Serif/Sans JP フォント |
-| テストインフラ | **2層構成（2026-09-06〜）。** 静的検査 217/217（`tests/e2e_runner_v3.js`、実ブラウザなし）＋ **実ブラウザのスモークテスト 51/51**（`tests/browser/`、Playwright、desktop/mobile）。加えて公開サイトの日次点検（`tools/check-live-site.mjs`）。§6 参照 |
+| テストインフラ | **2層構成（2026-09-06〜）。** 静的検査 218/218（`tests/e2e_runner_v3.js`、実ブラウザなし）＋ **実ブラウザのスモークテスト 51/51**（`tests/browser/`、Playwright、desktop/mobile）。加えて公開サイトの日次点検（`tools/check-live-site.mjs`）。§6 参照 |
 | バックエンド（Supabase） | **コード側は完成。ただし実際のSupabaseプロジェクト作成・APIキー設定はユーザー自身が未実施**（`v3/js/genko-config.js` は全項目 `null` のまま＝安全な無効状態） |
 | 広告（AdSense）・アクセス解析（GA4） | **コード側は完成。ただし実際のクライアントID／測定IDの設定はユーザー自身が未実施** |
 | 公開サイト（genkou.studio） | **要対応。** 2026-08-03時点でリポジトリのファイルが平置きされており、CSS/JSが全て404でエディタが動作しない状態。修正用のデプロイワークフローは用意済みだが、**リポジトリの push と Pages 設定の変更が未実施**（手順は `docs/DEPLOY.md`） |
@@ -200,7 +200,7 @@ Supabase への接続も試みない。`false` に戻すときは、3ページ�
 │   └── build-reader-pages.mjs      read.html を雛形に /read/〈作品ID〉.html を生成（デプロイ時に実行）
 │
 ├── tests/
-│   ├── e2e_runner_v3.js            ★ 静的検査（217ケース、実ブラウザなし）
+│   ├── e2e_runner_v3.js            ★ 静的検査（218ケース、実ブラウザなし）
 │   ├── browser/
 │   │   └── smoke.spec.js           ★ 実ブラウザでのスモークテスト（Playwright、51ケース）
 │   └── golden/
@@ -407,7 +407,7 @@ DBスキーマ（`supabase/schema.sql`）:
 
 ```bash
 # 1. 静的検査（HTMLを文字列として読む。実ブラウザは起動しない）
-node --test tests/e2e_runner_v3.js   # 217ケース
+node --test tests/e2e_runner_v3.js   # 218ケース
 
 # 2. 実ブラウザでのスモークテスト（_site を配信して Chromium で開く）
 npm ci                                # 初回のみ
