@@ -360,6 +360,30 @@ test.describe("読書室", () => {
     });
   }
 
+  test("開いてすぐ本文が見え、画面幅からはみ出さない", async ({ page }) => {
+    await page.goto("/read/akutagawa-rashomon.html");
+    const sheet = page.locator("#reader-stage .sheet");
+    await expect(sheet).toBeVisible({ timeout: 20_000 });
+    const box = await sheet.boundingBox();
+    const { width, height } = page.viewportSize();
+    expect(box.y, "本文が最初の画面に入っていない").toBeLessThan(height * 0.6);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+  });
+
+  test("本文データが取れなくても、エラーを出さず横書きで読める", async ({ page }) => {
+    await page.route("**/data/works/*.json", r => r.fulfill({ status: 404, body: "" }));
+    await page.goto("/read/akutagawa-rashomon.html");
+    await expect(page.locator(".plain-body-inner")).toBeVisible();
+    await expect(page.locator("#state-error")).toBeHidden();
+  });
+
+  test("CSSとJSにバージョンが付き、古いキャッシュが使われない", async ({ page }) => {
+    const html = await (await page.request.get("/read/akutagawa-rashomon.html")).text();
+    expect(html).toMatch(/genko-aozora\.js\?v=[0-9a-f]{10}"/);
+    expect(html).toMatch(/genkou\.css\?v=[0-9a-f]{10}"/);
+  });
+
   test("JSを実行しないクローラにも本文とOGPが見える", async ({ page }) => {
     // X・note のクローラはJSを実行しない。集客の主軸がそこである以上、
     // HTMLそのものにタイトル・OGP・本文が入っていなければ意味がない。

@@ -68,50 +68,33 @@
 
 <main class="container" style="padding-top:2rem; padding-bottom:2rem;">
 
-  <div id="state-loading" class="card" role="status">
-    <p>本文を読み込んでいます…</p>
-    <p class="text-sub" style="font-size:.85rem;">初回は青空文庫から本文を取得するため、少し時間がかかります。</p>
-  </div>
+  <p id="state-loading" class="text-sub" role="status">読み込み中…</p>
 
   <div id="state-error" class="card" style="display:none;" role="alert">
-    <h2>本文を表示できません</h2>
     <p id="error-message" class="text-sub"></p>
     <p><a href="library.html" class="btn btn-secondary">読書室へ戻る</a></p>
   </div>
 
   <article id="state-book" style="display:none;">
 
-    <div class="card" style="margin-bottom:1.25rem;">
-      <h1 id="b-title" style="margin-bottom:.4rem;"></h1>
-      <p class="text-sub" style="margin-bottom:.6rem;">
-        <span id="b-author"></span> ／ <span id="b-len"></span>
-        ／ 読了目安 約<span id="b-min"></span>分 ／ <span id="b-level"></span>
-      </p>
-      <div id="b-tags"></div>
-      <p class="srcline" id="b-source"></p>
+    <h1 id="b-title" style="margin:0; text-align:center; font-size:1.4rem;"></h1>
+    <p class="text-sub" id="b-author" style="margin:.2rem 0 0; text-align:center; font-size:.9rem;"></p>
+
+    <div class="reader-nav">
+      <button type="button" id="btn-prev" class="btn btn-secondary">← 前のページ</button>
+      <span class="reader-pageinfo" id="page-info" aria-live="polite"></span>
+      <button type="button" id="btn-next" class="btn btn-secondary">次のページ →</button>
     </div>
 
-    <section class="card support" style="margin-bottom:1.25rem;">
-      <h2>読む前に</h2>
-      <p class="lead" id="s-learn"></p>
-      <p class="lead" id="s-guide" style="display:none;"></p>
-      <p class="lead" id="s-level" style="color:var(--text-sub);"></p>
-      <details id="s-focus-wrap">
-        <summary>読みながら見るところ</summary>
-        <ul id="s-focus"></ul>
-      </details>
-      <details id="s-gaiji-wrap" style="display:none;">
-        <summary>本文中の〓について</summary>
-        <p class="lead" style="margin-top:.5rem;">
-          〓は、Unicodeに対応する文字が無いためこの環境で表示できない字（外字）です。
-          底本での説明を並べます。
-        </p>
-        <ul id="s-gaiji"></ul>
-      </details>
-      <div id="s-extra"></div>
-    </section>
+    <div class="reader-stage" id="reader-stage"></div>
 
-    <div class="card" style="margin-bottom:1rem;">
+    <div class="reader-nav">
+      <button type="button" id="btn-prev2" class="btn btn-secondary">← 前のページ</button>
+      <span class="reader-pageinfo" id="page-info2" aria-live="polite"></span>
+      <button type="button" id="btn-next2" class="btn btn-secondary">次のページ →</button>
+    </div>
+
+    <div class="card" style="margin:1rem 0;">
       <div class="ctrlbar">
         <div class="form-group">
           <label class="form-label" for="c-cell">文字の大きさ</label>
@@ -151,20 +134,6 @@
       </p>
     </div>
 
-    <div class="reader-nav">
-      <button type="button" id="btn-prev" class="btn btn-secondary">← 前のページ</button>
-      <span class="reader-pageinfo" id="page-info" aria-live="polite"></span>
-      <button type="button" id="btn-next" class="btn btn-secondary">次のページ →</button>
-    </div>
-
-    <div class="reader-stage" id="reader-stage"></div>
-
-    <div class="reader-nav">
-      <button type="button" id="btn-prev2" class="btn btn-secondary">← 前のページ</button>
-      <span class="reader-pageinfo" id="page-info2" aria-live="polite"></span>
-      <button type="button" id="btn-next2" class="btn btn-secondary">次のページ →</button>
-    </div>
-
     <section class="card shakyo" id="shakyo" aria-label="写経モード">
       <h2 style="font-size:1.05rem; margin-top:0;">写経</h2>
       <p class="text-sub" style="font-size:.86rem; line-height:1.8;">
@@ -194,6 +163,35 @@
         <button type="button" id="sk-clear" class="btn btn-secondary">この頁の写経を消す</button>
       </p>
     </section>
+
+    <section class="card support" style="margin-bottom:1.25rem;">
+      <h2>読む前に</h2>
+      <p class="lead" id="s-learn"></p>
+      <p class="lead" id="s-guide" style="display:none;"></p>
+      <p class="lead" id="s-level" style="color:var(--text-sub);"></p>
+      <details id="s-focus-wrap">
+        <summary>読みながら見るところ</summary>
+        <ul id="s-focus"></ul>
+      </details>
+      <details id="s-gaiji-wrap" style="display:none;">
+        <summary>本文中の〓について</summary>
+        <p class="lead" style="margin-top:.5rem;">
+          〓は、Unicodeに対応する文字が無いためこの環境で表示できない字（外字）です。
+          底本での説明を並べます。
+        </p>
+        <ul id="s-gaiji"></ul>
+      </details>
+      <div id="s-extra"></div>
+    </section>
+
+    <div class="card" style="margin-bottom:1.25rem;">
+      <p class="text-sub" style="margin-bottom:.6rem;">
+        <span id="b-len"></span>
+        ／ 読了目安 約<span id="b-min"></span>分 ／ <span id="b-level"></span>
+      </p>
+      <div id="b-tags"></div>
+      <p class="srcline" id="b-source"></p>
+    </div>
 
     <div id="ad-slot-read" class="ad-slot" style="min-height:100px; margin-top:2rem;" aria-label="広告"></div>
   </article>
@@ -227,8 +225,15 @@ function esc(s){ return String(s).replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt
 function $(id){ return document.getElementById(id); }
 function qs(name){ return new URLSearchParams(location.search).get(name); }
 
+/**
+ * 縦書きで表示できないとき。事前生成ページには横書きの全文がHTMLに入っているので、
+ * エラーは出さずにそれを開いて見せる。全文が無い場合（旧URLなど）だけ案内を出す。
+ */
 function fail(msg){
   $("state-loading").style.display = "none";
+  $("state-book").style.display = "none";
+  const plain = $("plain-body-wrap");
+  if (plain){ plain.open = true; return; }
   $("error-message").textContent = msg;
   $("state-error").style.display = "";
 }
@@ -264,17 +269,17 @@ async function main(){
   try {
     loaded = await loadWork(work);
   } catch (e){
-    return fail("青空文庫から本文を取得できませんでした。時間をおいて再度お試しください。（" + (e && e.message ? e.message : "原因不明") + "）");
+    console.warn(e);
+    return fail("本文を読み込めませんでした。ページを再読み込みしてください。");
   }
   if (!loaded.source || !loaded.source.trim()){
-    return fail("本文が空でした。青空文庫側のファイル構成が変わった可能性があります。");
+    return fail("本文を読み込めませんでした。ページを再読み込みしてください。");
   }
 
   renderMeta(work, loaded);
-  setupReader(work, loaded);
-
   $("state-loading").style.display = "none";
   $("state-book").style.display = "";
+  setupReader(work, loaded);
 
   // 事前生成ページに入っている横書き全文は、縦書きが出た時点で
   // 「もう一つの読み方」として畳んでおく（消しはしない）。
@@ -338,7 +343,15 @@ function setupReader(work, loaded){
   const BOOKMARK = "genkou-reading-" + work.id;
   const SHAKYO = "genkou-shakyo-" + work.id + "-";
 
-  let opt = defaultOpt({ charsPerLine: 20, linesPerPage: 20, cell: 30 });
+  if (window.innerWidth < 640){
+    $("c-cell").value = "24";
+    $("c-lines").value = "10";
+  }
+  let opt = defaultOpt({
+    charsPerLine: 20,
+    linesPerPage: Number($("c-lines").value) || 20,
+    cell: Number($("c-cell").value) || 30
+  });
   let pages = [], rubyRuns = new Map(), pageIdx = 0;
 
   function build(keepRatio){
@@ -367,6 +380,7 @@ function setupReader(work, loaded){
     const stage = $("reader-stage");
     stage.innerHTML = "";
     stage.appendChild(sheet);
+    fitSheet();
 
     const info = (pageIdx + 1) + " / " + pages.length + "ページ";
     $("page-info").textContent = info;
@@ -378,6 +392,17 @@ function setupReader(work, loaded){
     try { localStorage.setItem(BOOKMARK, String(pageIdx)); } catch(e){ /* 保存できなくても読書は続く */ }
     if ($("shakyo").classList.contains("on")) syncShakyo();
   }
+
+  /* 原稿用紙が画面幅より広いと左右が切れて読めないので、収まる倍率まで縮める。 */
+  function fitSheet(){
+    const stage = $("reader-stage");
+    const sheet = stage.querySelector(".sheet");
+    if (!sheet || !stage.clientWidth) return;
+    const cs = getComputedStyle(stage);
+    const room = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    sheet.style.zoom = String(Math.min(1, room / metrics(opt).sheetW));
+  }
+  window.addEventListener("resize", fitSheet);
 
   function go(delta){
     const next = pageIdx + delta;

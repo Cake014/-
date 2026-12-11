@@ -22,6 +22,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { WORKS } from "../v3/js/genko-library.js";
@@ -109,6 +110,30 @@ function generate(){
     path.join(ROOT, "seo/sitemap.xml"),
     path.join(ROOT, "v3/js/genko-library.js"),
     path.join(OUT, "sitemap.xml")], { cwd: ROOT, stdio: "inherit" });
+}
+
+/**
+ * CSSとJSのURLに内容のハッシュを付ける（js/x.js → js/x.js?v=abc123）。
+ *
+ * 付けないと、公開直後のブラウザが「新しいHTML＋キャッシュに残った古いJS」を
+ * 組み合わせて動かす。実際に読書室の復旧後、古いJSが消滅した外部CDNを読みに行き、
+ * 本文があるのにエラーが表示された。
+ */
+function versionAssets(){
+  const hash = createHash("sha256");
+  for (const dir of ["css", "js"]){
+    const base = path.join(OUT, dir);
+    for (const f of fs.readdirSync(base, { recursive: true }).sort()){
+      const p = path.join(base, f);
+      if (fs.statSync(p).isFile()) hash.update(fs.readFileSync(p));
+    }
+  }
+  const v = hash.digest("hex").slice(0, 10);
+  const ref = /((?:\b(?:href|src)=|\bfrom\s+)"(?:\.?\/)?(?:css|js)\/[^"?]+\.(?:css|js))"/g;
+  for (const page of listHtml(OUT)){
+    const html = fs.readFileSync(page, "utf8");
+    fs.writeFileSync(page, html.replace(ref, `$1?v=${v}"`));
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -204,6 +229,7 @@ function verifyOperatorInfo(){
 
 assemble();
 generate();
+versionAssets();
 verifyRequired();
 verifyLibrary();
 verifyReferences();
